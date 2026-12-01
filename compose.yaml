@@ -1,0 +1,27 @@
+services:
+  lldap-subscribe:
+    image: ${LLDAP_SUBSCRIBE_IMAGE:-lldap-subscribe:local}
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - lldap-subscribe-data:/app/data
+
+  discord-bot:
+    profiles: ["discord"]
+    image: ${LLDAP_SUBSCRIBE_BOT_IMAGE:-lldap-subscribe-bot:local}
+    build: ./bot
+    restart: unless-stopped
+    environment:
+      APP_URL: ${APP_URL}
+      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
+      DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:-}
+      LEGACY_SUBSCRIBER_ROLE_ID: ${LEGACY_SUBSCRIBER_ROLE_ID:-}
+      LEGACY_LIFETIME_ROLE_ID: ${LEGACY_LIFETIME_ROLE_ID:-}
+      LLDAP_SUBSCRIBE_BOT_SECRET: ${LLDAP_SUBSCRIBE_BOT_SECRET:-}
+
+volumes:
+  lldap-subscribe-data:
+    name: ${LLDAP_SUBSCRIBE_VOLUME:-lldap-subscribe-data}

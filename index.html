@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#080709" />
+    <title>LLDAP-Subscribe — Membership</title>
+    <meta
+      name="description"
+      content="Choose your billing cycle and manage your LLDAP-Subscribe membership."
+    />
+  </head>
+  <body>
+    <style>
+      .boot-loader{position:fixed;inset:0;display:grid;place-items:center;background:#09090b}
+      .boot-eye{animation:boot-reveal 240ms ease-in-out 100ms both;width:144px;height:5px;background:#24152f;border-radius:3px;overflow:hidden}
+      .boot-eye span{display:block;width:36px;height:5px;background:#8000ff;border-radius:3px;animation:boot-scan 1.4s ease-in-out infinite alternate}
+      @keyframes boot-reveal{from{opacity:0}to{opacity:1}}
+      @keyframes boot-scan{from{transform:translateX(0)}to{transform:translateX(108px)}}
+      @media(prefers-reduced-motion:reduce){.boot-eye{animation:none}.boot-eye span{animation:none;transform:translateX(54px)}}
+    </style>
+    <div id="root"><div class="boot-loader" role="status" aria-label="Loading website"><div class="boot-eye"><span></span></div></div></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
