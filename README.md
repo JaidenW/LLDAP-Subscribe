@@ -4,8 +4,8 @@ Self-hosted membership management for **LLDAP**, with **Stripe billing** and opt
 
 Members can sign in, manage their profile and subscription, and link Discord. Administrators manage access, import existing members, and customize branding.
 
-> **Screenshot spot — Membership page:** show the landing page and plan options.
-<!-- Replace the line above with: ![Membership page](docs/screenshots/membership.png) -->
+<img width="1026" height="1063" alt="image" src="https://github.com/user-attachments/assets/e97e6444-6442-413a-8fbb-caa3fbee60ed" />
+
 
 ## Quick start
 
@@ -46,8 +46,8 @@ Open **http://localhost:3000** on the Docker host. The port is bound to localhos
 
 Test a full signup with Stripe test keys before switching to matching live keys and a live webhook secret. [Full setup guide →](docs/setup.md)
 
-> **Screenshot spot — Administration:** show the member list with sample data.
-<!-- Replace the line above with: ![Administration](docs/screenshots/administration.png) -->
+<img width="1026" height="1063" alt="image" src="https://github.com/user-attachments/assets/f9dfe14d-9187-4c74-8879-b3a517a67402" />
+
 
 ## Optional features
 
@@ -55,8 +55,8 @@ Test a full signup with Stripe test keys before switching to matching live keys 
 - **Member adjustments:** lifetime conversions, time credits, discounts, and Upgrade.Chat imports. [Details →](docs/setup.md#existing-upgradechat-payments)
 - **Branding:** navigation logo, banner, tagline, and favicon in **Administration → Branding**.
 
-> **Screenshot spot — Member account:** show profile settings and subscription controls.
-<!-- Replace the line above with: ![Member account](docs/screenshots/account.png) -->
+<img width="1026" height="1063" alt="image" src="https://github.com/user-attachments/assets/601b8356-3a0e-4940-9c25-30bbda649436" />
+
 
 ## Maintenance
 
