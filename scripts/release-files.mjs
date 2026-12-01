@@ -21,6 +21,7 @@ export const trees = {
   server: ['.ts', '.mjs'],
   tests: ['.mjs'],
   scripts: ['.mjs', '.ps1'],
+  docs: ['.md', '.png', '.jpg', '.jpeg', '.webp'],
 };
 export const assets = [
   'public/dusk.mp4',
@@ -29,6 +30,13 @@ export const assets = [
   'bot/register.py',
   'bot/LICENSE',
 ];
+
+export function releaseCompose(compose, docker, version) {
+  return compose
+    .replace(/^    build: .*\r?\n/gm, '')
+    .replace(/\$\{LLDAP_SUBSCRIBE_IMAGE:-[^}]+\}/g, docker + ':' + version)
+    .replace(/\$\{LLDAP_SUBSCRIBE_BOT_IMAGE:-[^}]+\}/g, docker + '-bot:' + version);
+}
 
 export async function filesIn(directory) {
   if (!(await lstat(directory)).isDirectory())

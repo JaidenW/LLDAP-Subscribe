@@ -10,7 +10,6 @@ import { removeMember } from './server/memberRemoval.ts';
 import { startSession, endSession, subject, revokeMemberSessions } from './server/sessions.ts';
 import { plans } from './src/plans.ts';
 import express from 'express';
-import { createServer as createViteServer } from 'vite';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { storage } from './server/storage.ts';
@@ -539,6 +538,7 @@ export async function createApp() {
       res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
     });
   } else {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {
         middlewareMode: true,

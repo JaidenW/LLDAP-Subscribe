@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm, symlink } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
@@ -9,7 +9,29 @@ import {
   filesIn,
   rootFiles,
   assets,
+  releaseCompose,
 } from '../scripts/release-files.mjs';
+
+test('release Compose pulls published images with either source line ending', async () => {
+  const compose = await readFile(new URL('../compose.yaml', import.meta.url), 'utf8');
+  for (const newline of ['\n', '\r\n']) {
+    const rendered = releaseCompose(
+      compose.replace(/\r?\n/g, newline),
+      'example/membership',
+      '1.2.3',
+    );
+    assert.doesNotMatch(rendered, /^\s*build:/m);
+    assert.match(rendered, /image: example\/membership:1\.2\.3/);
+    assert.match(rendered, /image: example\/membership-bot:1\.2\.3/);
+    assert.match(rendered, /127\.0\.0\.1:3000:3000/);
+    assert.match(rendered, /lldap-subscribe-data:\/app\/data/);
+  }
+  const published = await readFile(new URL('../compose.release.yaml', import.meta.url), 'utf8');
+  assert.doesNotMatch(published, /^\s*build:/m);
+  const images = [...published.matchAll(/^\s+image: (.+)\r?$/gm)];
+  assert.equal(images.length, 2);
+  assert.ok(images.every(([, image]) => /^[\w./-]+:\d+\.\d+\.\d+$/.test(image.trim())));
+});
 
 test('release inputs exclude runtime data and credential scans withhold values', async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), 'lldap-release-test-'));

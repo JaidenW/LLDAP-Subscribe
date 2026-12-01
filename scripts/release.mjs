@@ -17,6 +17,7 @@ import {
   assets,
   filesIn,
   secretScanner,
+  releaseCompose,
 } from './release-files.mjs';
 
 export async function run(
@@ -126,14 +127,7 @@ async function main() {
   const compose = await readFile(path.join(source, 'compose.yaml'), 'utf8');
   await writeFile(
     path.join(source, 'compose.release.yaml'),
-    compose
-      .replace('    build: .\n', '')
-      .replace('    build: ./bot\n', '')
-      .replace(/\$\{LLDAP_SUBSCRIBE_IMAGE:-[^}]+\}/g, docker + ':' + version)
-      .replace(
-        /\$\{LLDAP_SUBSCRIBE_BOT_IMAGE:-[^}]+\}/g,
-        docker + '-bot:' + version,
-      ),
+    releaseCompose(compose, docker, version),
   );
   console.log('Checking TypeScript, integration tests and production build.');
   const npmCli =
