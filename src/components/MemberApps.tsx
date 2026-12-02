@@ -1,8 +1,35 @@
-import { ArrowUpRight, CirclePlay, MessageCircle, Play, TvMinimalPlay, UserRound } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ArrowUpRight, Check, CirclePlay, Copy, MessageCircle, Play, Smartphone, TvMinimalPlay, UserRound } from 'lucide-react';
 import { appDefinitions, type MemberAppsConfig } from '../memberApps';
 
 const icons = { emby: CirclePlay, jellyfin: TvMinimalPlay, plex: Play };
 
+function AppSetup({ name, server, username }: { name: string; server: string; username: string }) {
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [status, setStatus] = useState<'idle' | 'copied' | 'manual'>('idle');
+  const text = ['Server: ' + server, 'Username: ' + username, 'Password: Your membership password'].join('\n');
+  async function copy() {
+    try {
+      if (!navigator.clipboard?.writeText) throw Error('Clipboard unavailable.');
+      await navigator.clipboard.writeText(text);
+      setStatus('copied');
+    } catch {
+      field.current?.focus();
+      field.current?.select();
+      setStatus('manual');
+    }
+  }
+  return (
+    <details className="portal-app-setup">
+      <summary>App setup</summary>
+      <div className="portal-app-setup-body">
+        <textarea ref={field} readOnly rows={3} value={text} aria-label={name + " setup details"} onFocus={event => event.currentTarget.select()} />
+        <button type="button" onClick={copy} aria-label={"Copy " + name + " setup details"}>{status === "copied" ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}{status === "copied" ? "Copied" : "Copy setup"}</button>
+        <span role="status">{status === "copied" ? "Setup copied. Enter your password in the app." : status === "manual" ? "Details selected. Copy them from the box above." : "Enter your account password in the app."}</span>
+      </div>
+    </details>
+  );
+}
 export function MemberApps({ config, username, active }: {
   config?: MemberAppsConfig | null;
   username: string;
@@ -15,11 +42,10 @@ export function MemberApps({ config, username, active }: {
     <section className="portal-panel portal-apps" aria-labelledby="member-apps-title">
       <div className="portal-panel-heading">
         <h2 id="member-apps-title">Your apps</h2>
-        <span className="portal-apps-caption">Ready when you are</span>
       </div>
       {!active && <p className="portal-apps-notice">Activate your membership to start watching.</p>}
       <div className="portal-app-grid">
-        {enabled.map(({ id, name }) => {
+        {enabled.map(({ id, name, androidUrl, iosUrl }) => {
           const Icon = icons[id];
           const plex = id === 'plex';
           return (
@@ -43,6 +69,12 @@ export function MemberApps({ config, username, active }: {
                   )}
                 </div>
               )}
+              <div className="portal-app-downloads" aria-label={name + " mobile apps"}>
+                <Smartphone size={13} aria-hidden="true" />
+                <a href={androidUrl} target="_blank" rel="noreferrer" aria-label={"Download " + name + " for Android"}>Android <ArrowUpRight size={12} aria-hidden="true" /></a>
+                <a href={iosUrl} target="_blank" rel="noreferrer" aria-label={"Download " + name + " for iOS"}>iOS <ArrowUpRight size={12} aria-hidden="true" /></a>
+              </div>
+              {active && !plex && <AppSetup name={name} server={config[id].setupUrl || config[id].url} username={username} />}
             </article>
           );
         })}

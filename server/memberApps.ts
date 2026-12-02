@@ -26,13 +26,14 @@ export function parseMemberApps(value: unknown, current?: MemberAppsConfig): Mem
   for (const { id, name } of appDefinitions) {
     if (!(id in value)) continue;
     const entry = value[id];
-    if (!isObject(entry) || Object.keys(entry).some(key => !['enabled', 'url'].includes(key)))
+    if (!isObject(entry) || Object.keys(entry).some(key => !['enabled', 'url', ...(id === 'plex' ? [] : ['setupUrl'])].includes(key)))
       throw Error('Invalid ' + name + ' settings.');
     if ('enabled' in entry) {
       if (typeof entry.enabled !== 'boolean') throw Error('Choose whether to enable ' + name + '.');
       next[id].enabled = entry.enabled;
     }
     if ('url' in entry) next[id].url = link(entry.url, name + ' link');
+    if ('setupUrl' in entry) next[id].setupUrl = link(entry.setupUrl, name + ' mobile server address');
   }
   if ('discordInviteUrl' in value)
     next.discordInviteUrl = link(value.discordInviteUrl, 'Discord invite or support link');
@@ -48,6 +49,9 @@ export function publicMemberApps(value?: MemberAppsConfig): MemberAppsConfig | n
   const config = normalizeMemberApps(value);
   if (!appDefinitions.some(({ id }) => config[id].enabled)) return null;
   for (const { id } of appDefinitions)
-    if (!config[id].enabled) config[id].url = '';
+    if (!config[id].enabled) {
+      config[id].url = '';
+      if (config[id].setupUrl !== undefined) config[id].setupUrl = '';
+    }
   return config;
 }

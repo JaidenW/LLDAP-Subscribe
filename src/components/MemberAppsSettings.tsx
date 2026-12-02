@@ -51,6 +51,10 @@ export function MemberAppsSettings({ initial, onSaved }: {
                 <label>{name} {id === 'plex' ? 'web link (optional)' : 'server link'}
                   <input type="url" value={value[id].url} disabled={!value[id].enabled} required={value[id].enabled && id !== 'plex'} maxLength={2048} placeholder={id === 'plex' ? 'https://app.plex.tv/desktop/' : 'https://' + id + '.example.org'} onChange={event => change({ ...value, [id]: { ...value[id], url: event.target.value } })} />
                 </label>
+                {id !== 'plex' && <label>Mobile server address (optional)
+                  <input type="url" value={value[id].setupUrl || ''} disabled={!value[id].enabled} maxLength={2048} placeholder="Same as server link" onChange={event => change({ ...value, [id]: { ...value[id], setupUrl: event.target.value } })} />
+                  <small className="app-settings-field-note">Use a different address here if your mobile apps need one.</small>
+                </label>}
                 {value[id].enabled && value[id].url && /^https?:\/\//i.test(value[id].url) && <a href={value[id].url} target="_blank" rel="noreferrer">Check link <ArrowUpRight size={13} aria-hidden="true" /></a>}
               </section>
             );

@@ -12,7 +12,6 @@
   background: var(--app-tint);
 }
 .portal-apps { margin-top: 20px; }
-.portal-apps-caption { color: #bcaec7; font-size: 12px; }
 .portal-app-grid,
 .app-settings-grid {
   display: grid;
@@ -98,12 +97,23 @@
 .app-settings-save { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 14px; margin-top: 24px; }
 .app-settings-save p { margin-right: auto; font-size: 13px; color: #dcc7ee; }
 .app-settings-save button { display: inline-flex; align-items: center; gap: 8px; }
+.portal-app-downloads { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; color: #a99bb5; font-size: 12px; }
+.portal-app-downloads a { display: inline-flex; align-items: center; gap: 4px; color: #d8c9e5; text-decoration: none; }
+.portal-app-downloads a:hover { color: var(--app-color); text-decoration: underline; text-underline-offset: 3px; }
+.portal-app-setup { min-width: 0; border-top: 1px solid #ffffff10; padding-top: 10px; color: #c9b9d5; font-size: 12px; }
+.portal-app-setup summary { cursor: pointer; width: fit-content; }
+.portal-app-setup[open] summary { margin-bottom: 10px; color: var(--app-color); }
+.portal-app-setup-body { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.portal-app-setup textarea { width: 100%; min-width: 0; box-sizing: border-box; resize: none; white-space: pre; overflow: auto; border: 1px solid #4a3b55; border-radius: 7px; background: #0d0a11; color: #e8dbf2; padding: 10px; font: 11px/1.65 ui-monospace, monospace; }
+.portal-app-setup button { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #52415f; border-radius: 6px; background: #261b30; padding: 6px 8px; font-size: 11px; color: #e7d8f4; }
+.portal-app-setup button:hover { border-color: var(--app-color); }
+.portal-app-setup [role='status'] { flex: 1 1 100%; color: #b2a2bf; font-size: 11px; line-height: 1.5; }
+.app-settings-field-note { color: #bfb2c9; font-size: 11px; line-height: 1.5; }
 @media (max-width: 620px) {
   .portal-apps { margin-top: 14px; }
   .portal-app-grid { padding: 12px; gap: 10px; }
   .portal-app-card { padding: 16px; gap: 10px; }
   .portal-apps-login { padding: 12px 18px; }
-  .portal-apps-caption { display: none; }
   .app-settings { padding: 18px; }
   .app-settings input[type='url'] { font-size: 16px; }
 }
@@ -116,4 +126,6 @@
   .portal-app-card:not(.portal-app-plex) .portal-app-icon { width: 34px; height: 34px; flex-basis: 34px; border-radius: 10px; }
   .portal-app-card:not(.portal-app-plex) .portal-app-name { gap: 9px; }
   .portal-app-name > div { min-width: 0; }
+  .portal-app-card:not(.portal-app-plex) .portal-app-downloads,
+  .portal-app-card:not(.portal-app-plex) .portal-app-setup { grid-column: 1 / -1; }
 }

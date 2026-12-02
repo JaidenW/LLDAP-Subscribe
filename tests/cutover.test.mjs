@@ -266,7 +266,7 @@ test('directory handoff, Discord registration, imports and membership adjustment
   assert.equal((await request('public-config')).data.memberApps, null);
   const configuredApps = {
     emby: { enabled: true, url: 'https://emby.example.test' },
-    jellyfin: { enabled: false, url: 'https://jellyfin.example.test' },
+    jellyfin: { enabled: false, url: 'https://jellyfin.example.test', setupUrl: 'https://mobile.jellyfin.example.test' },
     plex: { enabled: true, url: 'https://plex.example.test' },
     discordInviteUrl: 'https://discord.gg/example',
   };
@@ -355,6 +355,7 @@ test('directory handoff, Discord registration, imports and membership adjustment
   assert.equal(memberConfig.plex.enabled, true);
   assert.equal(memberConfig.jellyfin.enabled, false);
   assert.equal(memberConfig.jellyfin.url, '');
+  assert.equal(memberConfig.jellyfin.setupUrl, '');
   assert.equal(memberConfig.discordInviteUrl, configuredApps.discordInviteUrl);
 
   async function verifyLink(identity) {

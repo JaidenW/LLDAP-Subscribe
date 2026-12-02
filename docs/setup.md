@@ -153,7 +153,7 @@ In PowerShell, set `$env:NODE_ENV = 'production'` and then run `npm start`. This
 
 Open **Administration → Member apps** and enable the services you use. Emby and Jellyfin require a server link; their servers must already accept your membership accounts. Plex uses its own account: enable it and supply a Discord invite or support link so members can request an invitation. A Plex web link is optional.
 
-Only enabled apps appear in **My account → Your apps**. App links are available to signed-in members, and launch/invitation buttons require an active membership. Disabling an app hides its card while retaining its saved link. Apps start disabled on upgrades; the existing single-service button remains until apps are enabled.
+Only enabled apps appear in **My account → Your apps**. Each card includes Android and iOS download links. Emby and Jellyfin have a collapsible **App setup** block with a copy button for the server address, username, and a reminder to enter the membership password. Set **Mobile server address** in administration if it differs from the web link; otherwise the server link is used. Plex members use their own Plex account after receiving an invitation. App links are available to signed-in members, and launch/invitation buttons require an active membership. Disabling an app hides its card while retaining its saved link. Apps start disabled on upgrades; the existing single-service button remains until apps are enabled.
 
 Compose uses the short container names `lldap-subscribe` and `lldap-subscribe-bot`. Apply updates from the same deployment folder with the existing environment file and data volume so Compose can recreate the current services under their new names.
 

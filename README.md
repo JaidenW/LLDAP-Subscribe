@@ -70,7 +70,7 @@ Test a full signup with Stripe test keys before switching to matching live keys 
 
 - **Discord:** in **Administration → Discord**, enable integration, save the bot and OAuth credentials, then **Test Bot & Roles** and choose channel-access roles separate from the eligibility roles. Register `/api/discord/callback` under your public origin as the OAuth2 redirect. [Full setup →](docs/setup.md#5-bring-over-a-discord-community-optional)
 - **Member adjustments:** lifetime conversions, time credits, discounts, and Upgrade.Chat imports. [Details →](docs/setup.md#existing-upgradechat-payments)
-- **Member apps:** enable Emby, Jellyfin, and Plex individually in **Administration → Member apps**. Set server links and a Discord invitation link; members see only the apps you enable.
+- **Member apps:** enable Emby, Jellyfin, and Plex individually in **Administration → Member apps**. Set server links and a Discord invitation link; enabled apps show mobile downloads and copyable setup details.
 - **Branding:** navigation logo, banner, tagline, and favicon in **Administration → Branding**.
 
 <img width="1026" height="1063" alt="image" src="https://github.com/user-attachments/assets/601b8356-3a0e-4940-9c25-30bbda649436" />

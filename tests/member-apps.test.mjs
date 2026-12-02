@@ -25,6 +25,12 @@ test('member app settings validate links, retain independent toggles, and hide d
   assert.equal(all.emby.enabled, true);
   assert.equal(all.jellyfin.enabled, true);
   assert.equal(all.plex.enabled, true);
+  const mobile = parseMemberApps({ jellyfin: { setupUrl: ' https://mobile.example.org/jellyfin ' } }, all);
+  assert.equal(mobile.jellyfin.setupUrl, 'https://mobile.example.org/jellyfin');
+  assert.throws(() => parseMemberApps({ emby: { setupUrl: 'javascript:alert(1)' } }), /HTTP or HTTPS/);
+  assert.throws(() => parseMemberApps({ plex: { setupUrl: 'https://example.org' } }), /Invalid Plex/);
+  const mobileHidden = publicMemberApps(parseMemberApps({ jellyfin: { enabled: false } }, mobile));
+  assert.equal(mobileHidden.jellyfin.setupUrl, '');
   const disabled = parseMemberApps({ emby: { enabled: false } }, all);
   assert.equal(disabled.emby.url, emby.emby.url);
   const visible = publicMemberApps(disabled);
@@ -36,7 +42,7 @@ test('member app settings validate links, retain independent toggles, and hide d
 test('member app cards hide disabled services and offer Plex invitations through Discord', async () => {
   const { MemberApps } = await tsImport('../src/components/MemberApps.tsx', import.meta.url);
   const config = parseMemberApps({
-    emby: { enabled: true, url: 'https://emby.example.org' },
+    emby: { enabled: true, url: 'https://emby.example.org', setupUrl: 'https://mobile.emby.example.org' },
     jellyfin: { enabled: false, url: 'https://hidden.example.org' },
     plex: { enabled: true, url: 'https://plex.example.org' },
     discordInviteUrl: 'https://discord.gg/example',
@@ -50,10 +56,23 @@ test('member app cards hide disabled services and offer Plex invitations through
   assert.match(html, /href="https:\/\/discord.gg\/example"/);
   assert.match(html, /Open Plex/);
   assert.match(html, /alex/);
+  assert.match(html, /Download Emby for Android/);
+  assert.match(html, /Download Emby for iOS/);
+  assert.match(html, /Download Plex for Android/);
+  assert.match(html, /com.plexapp.android/);
+  assert.match(html, /id992180193/);
+  assert.match(html, /Server: https:\/\/mobile.emby.example.org\nUsername: alex\nPassword: Your membership password/);
+  assert.equal((html.match(/<textarea/g) || []).length, 1);
+  assert.match(html, /Copy Emby setup details/);
   assert.doesNotMatch(html, /Jellyfin|hidden.example.org/);
   const inactive = render(config, false);
   assert.match(inactive, /Activate your membership/);
   assert.doesNotMatch(inactive, /portal-app-open/);
+  assert.doesNotMatch(inactive, /<textarea/);
+  const jellyfin = render(parseMemberApps({ jellyfin: { enabled: true, url: 'https://jellyfin.example.org' } }));
+  assert.match(jellyfin, /org.jellyfin.mobile/);
+  assert.match(jellyfin, /id1480192618/);
+  assert.match(jellyfin, /Server: https:\/\/jellyfin.example.org/);
   assert.equal(render(normalizeMemberApps()), '');
   assert.equal(render(null), '');
 });
@@ -67,4 +86,5 @@ test('administration exposes one independent enable control for every app', asyn
   assert.match(html, /aria-label="Enable Jellyfin" checked=""/);
   assert.match(html, /aria-label="Enable Plex"/);
   assert.match(html, /Discord invite or support link/);
+  assert.equal((html.match(/Mobile server address/g) || []).length, 2);
 });
