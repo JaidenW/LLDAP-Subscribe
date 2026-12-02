@@ -655,12 +655,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats }) 
                   className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
                     settings?.stripe.directMode
                       ? 'bg-blue-950 text-blue-400 border border-blue-800/40'
-                      : settings?.stripe.secretKey
+                      : settings?.stripeStatus?.hasSecretKey
                       ? 'bg-emerald-950 text-emerald-400 border border-emerald-800/40'
                       : 'bg-neutral-800 text-neutral-400'
                   }`}
                 >
-                  {settings?.stripe.directMode ? 'Direct Mode Active' : settings?.stripe.secretKey ? 'Stripe Configured' : 'Needs Secret Key'}
+                  {!settings ? 'Loading…' : settings.stripe.directMode ? 'Direct Mode Active' : settings.stripeStatus?.hasSecretKey ? 'Stripe Configured' : 'Needs Secret Key'}
                 </span>
               </div>
               <p className="text-xs text-neutral-400">
@@ -848,14 +848,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats }) 
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                       settings.stripe.directMode
                         ? 'bg-blue-950 text-blue-300 border-blue-800'
-                        : settings.stripe.secretKey
+                        : settings.stripeStatus?.hasSecretKey
                         ? 'bg-emerald-950 text-emerald-300 border-emerald-800'
                         : 'bg-neutral-800 text-neutral-400 border-neutral-700'
                     }`}
                   >
                     {settings.stripe.directMode
                       ? 'Direct Mode (Simulation Enabled)'
-                      : settings.stripe.secretKey
+                      : settings.stripeStatus?.hasSecretKey
                       ? 'Stripe Keys Configured'
                       : 'Stripe Not Configured'}
                   </span>
@@ -918,7 +918,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats }) 
                         stripe: { ...settings.stripe, secretKey: e.target.value },
                       })
                     }
-                    placeholder="sk_live_... or sk_test_..."
+                    placeholder={settings.stripeStatus?.hasSecretKey ? 'Configured · enter to replace' : 'sk_live_... or sk_test_...'}
                     className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-800 text-neutral-100 font-mono focus:outline-none focus:border-emerald-500"
                   />
                   <span className="text-[10px] text-neutral-500">From Stripe Dashboard &gt; Developers &gt; API keys</span>
@@ -955,7 +955,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats }) 
                         stripe: { ...settings.stripe, webhookSecret: e.target.value },
                       })
                     }
-                    placeholder="whsec_..."
+                    placeholder={settings.stripeStatus?.hasWebhookSecret ? 'Configured · enter to replace' : 'whsec_...'}
                     className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-800 text-neutral-100 font-mono focus:outline-none focus:border-emerald-500"
                   />
                   <span className="text-[10px] text-neutral-500">Signing secret from your webhook endpoint in Stripe</span>

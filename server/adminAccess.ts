@@ -57,6 +57,10 @@ export function safeSettings() {
     discord: { ...discord, botToken: '', clientSecret: '' },
     discordLinking: discordLinkingStatus(),
     stripe: { ...stripe, secretKey: '', webhookSecret: '' },
+    stripeStatus: {
+      hasSecretKey: Boolean(stripe.secretKey),
+      hasWebhookSecret: Boolean(stripe.webhookSecret),
+    },
     bootstrapAdmin: {
       username: bootstrapAdmin.username,
       completed: bootstrapAdmin.completed,

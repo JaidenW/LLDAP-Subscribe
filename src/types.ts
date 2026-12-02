@@ -76,6 +76,10 @@ export interface StripeConfig {
 }
 
 export interface SystemSettings {
+  stripeStatus?: {
+    hasSecretKey: boolean;
+    hasWebhookSecret: boolean;
+  };
   branding?: import("./branding").Branding;
   discordLinking?: {
     callbackUrl: string;

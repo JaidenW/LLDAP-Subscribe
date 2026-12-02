@@ -262,6 +262,27 @@ test('directory handoff, Discord registration, imports and membership adjustment
     200,
   );
   const a = (endpoint, data) => request('admin/' + endpoint, data, admin);
+  const originalBillingSettings = structuredClone(storage.getSettings().stripe);
+  const initialBilling = (await a('settings')).data.settings;
+  assert.deepEqual(initialBilling.stripeStatus, { hasSecretKey: false, hasWebhookSecret: false });
+  const secretKey = 'sk_test_saved-fixture';
+  const webhookSecret = 'whsec_saved-fixture';
+  const configuredBilling = (await a('settings', { stripe: { secretKey, webhookSecret } })).data.settings;
+  assert.deepEqual(configuredBilling.stripeStatus, { hasSecretKey: true, hasWebhookSecret: true });
+  assert.equal(configuredBilling.stripe.secretKey, '');
+  assert.equal(configuredBilling.stripe.webhookSecret, '');
+  assert.ok(!JSON.stringify(configuredBilling).includes(secretKey));
+  assert.ok(!JSON.stringify(configuredBilling).includes(webhookSecret));
+  await a('settings', configuredBilling);
+  const reloadedBilling = (await a('settings')).data.settings;
+  assert.deepEqual(reloadedBilling.stripeStatus, { hasSecretKey: true, hasWebhookSecret: true });
+  assert.equal(storage.getSettings().stripe.secretKey, secretKey);
+  assert.equal(storage.getSettings().stripe.webhookSecret, webhookSecret);
+  const originalStripeClient = billing.getStripeClient;
+  billing.getStripeClient = () => ({ balance: { retrieve: async () => ({ available: [] }) } });
+  assert.equal((await a('stripe/test', {})).data.connected, true);
+  billing.getStripeClient = originalStripeClient;
+  storage.updateSettings({ stripe: originalBillingSettings });
   assert.equal(
     (
       await a('settings', {
