@@ -15,7 +15,7 @@ Save [compose.release.yaml](compose.release.yaml) and [.env.example](.env.exampl
 
 Before starting, fill in `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, at least one `LEGACY_*_ROLE_ID`, and a random `LLDAP_SUBSCRIBE_BOT_SECRET` of at least 32 characters. Set `APP_URL` to your public website address. [Discord setup →](docs/setup.md#5-bring-over-a-discord-community-optional)
 
-Start **both containers**:
+Start **both containers** (named `lldap-subscribe` and `lldap-subscribe-bot`):
 
 ```sh
 docker compose -f compose.release.yaml up -d
@@ -70,6 +70,7 @@ Test a full signup with Stripe test keys before switching to matching live keys 
 
 - **Discord:** in **Administration → Discord**, enable integration, save the bot and OAuth credentials, then **Test Bot & Roles** and choose channel-access roles separate from the eligibility roles. Register `/api/discord/callback` under your public origin as the OAuth2 redirect. [Full setup →](docs/setup.md#5-bring-over-a-discord-community-optional)
 - **Member adjustments:** lifetime conversions, time credits, discounts, and Upgrade.Chat imports. [Details →](docs/setup.md#existing-upgradechat-payments)
+- **Member apps:** enable Emby, Jellyfin, and Plex individually in **Administration → Member apps**. Set server links and a Discord invitation link; members see only the apps you enable.
 - **Branding:** navigation logo, banner, tagline, and favicon in **Administration → Branding**.
 
 <img width="1026" height="1063" alt="image" src="https://github.com/user-attachments/assets/601b8356-3a0e-4940-9c25-30bbda649436" />

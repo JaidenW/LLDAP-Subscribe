@@ -1,4 +1,6 @@
+import './member-apps.css';
 import {BrandingSettings} from './BrandingSettings';
+import { MemberAppsSettings } from './MemberAppsSettings';
 import { MemberAdjustments } from './MemberAdjustments';
 import { AdminAccess } from './AdminAccess';
 import { MemberTable } from './MemberTable';
@@ -54,7 +56,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats }) 
   });
 
   // Tabs
-  const [adminTab, setAdminTab] = useState<'overview' | 'users' | 'stripe' | 'lldap' | 'discord' | 'bootstrap' | 'branding' | 'logs'>('overview');
+  const [adminTab, setAdminTab] = useState<'overview' | 'users' | 'stripe' | 'lldap' | 'discord' | 'bootstrap' | 'branding' | 'apps' | 'logs'>('overview');
 
   // Users state
   const [users, setUsers] = useState<UserAccount[]>([]);
@@ -561,7 +563,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats }) 
         {([
           ['overview', 'Overview', Activity], ['users', 'Members', Users], ['stripe', 'Billing', CreditCard],
           ['lldap', 'Directory', Server], ['discord', 'Discord', Radio], ['bootstrap', 'Credentials', KeyRound],
-          ['branding','Branding',Eye], ['logs', 'Activity log', FileText],
+          ['apps', 'Member apps', Globe], ['branding','Branding',Eye], ['logs', 'Activity log', FileText],
         ] as const).map(([id, label, Icon]) => <button key={id} type="button" aria-current={adminTab === id ? 'page' : undefined} onClick={() => setAdminTab(id)}>
           <Icon size={16}/>{label}
         </button>)}
@@ -571,6 +573,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats }) 
           TAB 1: OVERVIEW DASHBOARD
       ========================================== */}
       {adminTab === 'branding' && settings && <BrandingSettings initial={settings.branding} onSaved={async()=>{await fetchSettings();await onRefreshData();}}/>}
+      {adminTab === 'apps' && settings && <MemberAppsSettings initial={settings.memberApps} onSaved={async () => { await fetchSettings(); await onRefreshData(); }} />}
       {adminTab === 'overview' && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

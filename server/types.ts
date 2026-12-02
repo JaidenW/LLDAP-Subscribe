@@ -36,6 +36,7 @@ export interface StripeConfig {
 }
 
 export interface SystemSettings {
+  memberApps: import("../src/memberApps.ts").MemberAppsConfig;
   branding?: import("../src/branding.ts").Branding;
   lldap: LLDAPConfig;
   discord: DiscordConfig;

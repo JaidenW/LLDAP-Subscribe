@@ -14,6 +14,7 @@ test('paid signup, recovery, profile and credential changes', async (t) => {
   mkdirSync(join(base, 'src'));
   cpSync('src/plans.ts', join(base, 'src/plans.ts'));
   cpSync('src/branding.ts', join(base, 'src/branding.ts'));
+  cpSync('src/memberApps.ts', join(base, 'src/memberApps.ts'));
   Object.assign(process.env, {
     APP_URL: 'http://localhost',
     NODE_ENV: 'production',

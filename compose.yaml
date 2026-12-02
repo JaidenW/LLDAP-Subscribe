@@ -1,5 +1,6 @@
 services:
   lldap-subscribe:
+    container_name: lldap-subscribe
     image: ${LLDAP_SUBSCRIBE_IMAGE:-lldap-subscribe:local}
     build: .
     restart: unless-stopped
@@ -10,6 +11,7 @@ services:
       - lldap-subscribe-data:/app/data
 
   discord-bot:
+    container_name: lldap-subscribe-bot
     image: ${LLDAP_SUBSCRIBE_BOT_IMAGE:-lldap-subscribe-bot:local}
     build: ./bot
     restart: unless-stopped

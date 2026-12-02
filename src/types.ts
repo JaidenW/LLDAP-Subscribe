@@ -76,6 +76,7 @@ export interface StripeConfig {
 }
 
 export interface SystemSettings {
+  memberApps?: import("./memberApps").MemberAppsConfig;
   stripeStatus?: {
     hasSecretKey: boolean;
     hasWebhookSecret: boolean;
@@ -133,6 +134,7 @@ export interface AdminStats {
 }
 
 export interface PublicConfig {
+  memberApps?: import("./memberApps").MemberAppsConfig | null;
   branding?: import("./branding").Branding;
   serviceUrl: string;
   monthlyPrice: number;

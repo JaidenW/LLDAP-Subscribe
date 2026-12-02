@@ -1,4 +1,5 @@
 import { defaultBranding } from '../src/branding.ts';
+import { normalizeMemberApps } from '../src/memberApps.ts';
 import type { PendingSignup } from './types.ts';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,6 +14,7 @@ const DB_FILE = path.resolve(DATA_DIR, 'lldap-discord-db.json');
 
 const DEFAULT_SETTINGS: SystemSettings = {
   branding: defaultBranding,
+  memberApps: normalizeMemberApps(),
   lldap: {
     serverUrl: process.env.LDAP_SERVER_URL || 'http://localhost:17170',
     adminUser: process.env.LDAP_BIND_DN || 'admin',
@@ -87,6 +89,7 @@ class StorageManager {
             ...DEFAULT_SETTINGS,
             ...parsed.settings,
             branding: {...defaultBranding,...parsed.settings?.branding},
+            memberApps: normalizeMemberApps(parsed.settings?.memberApps),
             lldap: {
               ...DEFAULT_SETTINGS.lldap,
               ...(parsed.settings?.lldap || {}),
@@ -151,6 +154,7 @@ class StorageManager {
     this.db.settings = {
       ...this.db.settings,
       ...partial,
+      memberApps: partial.memberApps ? normalizeMemberApps(partial.memberApps) : this.db.settings.memberApps,
       branding: {...defaultBranding,...this.db.settings.branding,...partial.branding},
       lldap: { ...this.db.settings.lldap, ...(partial.lldap || {}) },
       discord: { ...this.db.settings.discord, ...(partial.discord || {}) },

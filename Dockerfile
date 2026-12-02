@@ -17,7 +17,7 @@ RUN npm ci --omit=dev && mkdir -p data && chown node:node data
 COPY --from=build /app/dist ./dist
 COPY server.ts ./
 COPY server/ ./server/
-COPY src/plans.ts src/branding.ts ./src/
+COPY src/plans.ts src/branding.ts src/memberApps.ts ./src/
 COPY LICENSE ./
 USER node
 EXPOSE 3000

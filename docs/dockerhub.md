@@ -4,7 +4,7 @@ Self-hosted membership management for **LLDAP**, with **Stripe billing** and **D
 
 Members manage their profile, password, subscription, and Discord account. Administrators manage access, import existing members, and customize branding.
 
-The standard Docker Compose installation starts **both the website and companion Discord bot**. The bot provides `/register` for members with an existing eligibility role.
+The standard Docker Compose installation starts **both the website and companion Discord bot**, named `lldap-subscribe` and `lldap-subscribe-bot`. The bot provides `/register` for members with an existing eligibility role.
 
 ## Quick start
 
@@ -50,6 +50,10 @@ https://members.example.org/api/discord/callback
 ```
 
 Use your own domain. Set at least one `LEGACY_*_ROLE_ID` and use the same shared secret for both containers. Legacy registration requires an LLDAP `discordid` string attribute writable by directory administrators.
+
+## Member apps
+
+In **Administration → Member apps**, enable Emby, Jellyfin, and Plex independently. Set Emby/Jellyfin server links and a Discord invite or support link for Plex invitations. An optional Plex web link is also available. Only enabled apps appear on member profiles; configure your media servers to accept the appropriate accounts separately.
 
 ## Paid signup
 

@@ -50,8 +50,9 @@ function initialize() {
 }
 initialize();
 export function safeSettings() {
-  const { branding,lldap, discord, stripe, bootstrapAdmin } = storage.getSettings();
+  const { memberApps, branding,lldap, discord, stripe, bootstrapAdmin } = storage.getSettings();
   return {
+    memberApps,
     branding,
     lldap: { ...lldap, adminPassword: '' },
     discord: { ...discord, botToken: '', clientSecret: '' },

@@ -149,6 +149,14 @@ NODE_ENV=production npm start
 In PowerShell, set `$env:NODE_ENV = 'production'` and then run `npm start`. This path stores site data in `./data/`. Complete directory administrator setup before publishing the port. The Node server listens on all interfaces. For development, use `npm run dev`. Run `npm run lint` and `npm test` to check changes.
 
 
+## Member apps
+
+Open **Administration → Member apps** and enable the services you use. Emby and Jellyfin require a server link; their servers must already accept your membership accounts. Plex uses its own account: enable it and supply a Discord invite or support link so members can request an invitation. A Plex web link is optional.
+
+Only enabled apps appear in **My account → Your apps**. App links are available to signed-in members, and launch/invitation buttons require an active membership. Disabling an app hides its card while retaining its saved link. Apps start disabled on upgrades; the existing single-service button remains until apps are enabled.
+
+Compose uses the short container names `lldap-subscribe` and `lldap-subscribe-bot`. Apply updates from the same deployment folder with the existing environment file and data volume so Compose can recreate the current services under their new names.
+
 ## Branding and member photos
 
 Branding is editable in **Administration → Branding**. Choose text and an icon or upload a navigation logo. Set the banner logo and tagline independently. Favicon uploads accept ICO directly or convert a PNG, JPEG or WebP to a 64 × 64 PNG. Images are saved in the persistent site database.

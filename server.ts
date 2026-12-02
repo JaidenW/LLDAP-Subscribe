@@ -1,4 +1,5 @@
 import {validateBranding} from './server/branding.ts';
+import { parseMemberApps, publicMemberApps } from './server/memberApps.ts';
 import {adjustmentRouter} from './server/adjustments.ts';
 import {discordAuth,discordAvailable,linkDiscord} from './server/discordAuth.ts';
 import { adminAccess, safeSettings } from './server/adminAccess.ts';
@@ -37,6 +38,7 @@ export async function createApp() {
     const settings = storage.getSettings();
     res.json({
       branding: settings.branding,
+      memberApps: subject(req, 'member') ? publicMemberApps(settings.memberApps) : null,
       serviceUrl: subject(req, 'member') ? settings.lldap.serviceUrl : '',
       monthlyPrice: settings.stripe.monthlyPrice,
       quarterlyPrice: settings.stripe.quarterlyPrice,
@@ -447,10 +449,15 @@ export async function createApp() {
       return;
     }
     const { branding,lldap, discord, stripe } = req.body;
+    let memberApps;
+    if ('memberApps' in req.body) {
+      try { memberApps = parseMemberApps(req.body.memberApps, storage.getSettings().memberApps); }
+      catch (error) { res.status(400).json({ error: error instanceof Error ? error.message : 'Invalid member app settings.' }); return; }
+    }
     if(branding){const error=validateBranding(branding);if(error){res.status(400).json({error});return;}}
     for (const [section, keys] of [[lldap,['adminPassword']], [discord,['botToken','clientSecret']], [stripe,['secretKey','webhookSecret']]] as const)
       if (section) for (const key of keys) if (!section[key]) delete section[key];
-    storage.updateSettings({ branding,lldap, discord, stripe });
+    storage.updateSettings({ memberApps, branding,lldap, discord, stripe });
     storage.addAuditLog('CONFIG_UPDATE', 'admin', 'System configuration updated via Web Panel.', true);
     res.json({ settings: safeSettings() });
   });

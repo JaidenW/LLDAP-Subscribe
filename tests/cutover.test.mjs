@@ -21,6 +21,7 @@ test('directory handoff, Discord registration, imports and membership adjustment
   mkdirSync(join(dir, 'src'));
   cpSync('src/plans.ts', join(dir, 'src/plans.ts'));
   cpSync('src/branding.ts', join(dir, 'src/branding.ts'));
+  cpSync('src/memberApps.ts', join(dir, 'src/memberApps.ts'));
   Object.assign(process.env, {
     NODE_ENV: 'production',
     APP_URL: 'http://localhost',
@@ -262,6 +263,25 @@ test('directory handoff, Discord registration, imports and membership adjustment
     200,
   );
   const a = (endpoint, data) => request('admin/' + endpoint, data, admin);
+  assert.equal((await request('public-config')).data.memberApps, null);
+  const configuredApps = {
+    emby: { enabled: true, url: 'https://emby.example.test' },
+    jellyfin: { enabled: false, url: 'https://jellyfin.example.test' },
+    plex: { enabled: true, url: 'https://plex.example.test' },
+    discordInviteUrl: 'https://discord.gg/example',
+  };
+  const appSettings = await a('settings', { memberApps: configuredApps });
+  assert.equal(appSettings.status, 200);
+  assert.deepEqual(appSettings.data.settings.memberApps, configuredApps);
+  assert.equal((await request('public-config')).data.memberApps, null);
+  assert.equal((await a('settings', { memberApps: { jellyfin: { enabled: true } } })).status, 200);
+  assert.equal(storage.getSettings().memberApps.emby.enabled, true);
+  assert.equal(storage.getSettings().memberApps.jellyfin.enabled, true);
+  assert.equal(storage.getSettings().memberApps.plex.enabled, true);
+  const unsafeApps = await a('settings', { memberApps: { emby: { url: 'javascript:alert(1)' } } });
+  assert.equal(unsafeApps.status, 400);
+  assert.equal(storage.getSettings().memberApps.emby.url, configuredApps.emby.url);
+  assert.equal((await a('settings', { memberApps: configuredApps })).status, 200);
   const originalBillingSettings = structuredClone(storage.getSettings().stripe);
   const initialBilling = (await a('settings')).data.settings;
   assert.deepEqual(initialBilling.stripeStatus, { hasSecretKey: false, hasWebhookSecret: false });
@@ -330,6 +350,13 @@ test('directory handoff, Discord registration, imports and membership adjustment
     password: 'fixture-password',
   });
   const userId = member.data.user.id;
+  const memberConfig = (await request('public-config', null, member.cookie)).data.memberApps;
+  assert.equal(memberConfig.emby.url, configuredApps.emby.url);
+  assert.equal(memberConfig.plex.enabled, true);
+  assert.equal(memberConfig.jellyfin.enabled, false);
+  assert.equal(memberConfig.jellyfin.url, '');
+  assert.equal(memberConfig.discordInviteUrl, configuredApps.discordInviteUrl);
+
   async function verifyLink(identity) {
     const start = await request(
       'user/link-discord',

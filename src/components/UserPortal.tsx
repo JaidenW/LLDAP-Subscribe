@@ -1,4 +1,6 @@
+import './member-apps.css';
 import './member-portal.css';
+import { MemberApps } from './MemberApps';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Avatar,
@@ -319,7 +321,7 @@ export function UserPortal({
               </div>
             </div>
           </div>
-          {active && config?.serviceUrl && (
+          {active && config?.serviceUrl && !config.memberApps && (
             <a
               href={config.serviceUrl}
               target="_blank"
@@ -338,6 +340,7 @@ export function UserPortal({
           {confirmingPayment ? 'Confirming your payment…' : notice}
         </p>
       )}
+      <MemberApps config={config?.memberApps} username={user.username} active={active} />
       <div className="portal-columns">
         <section className="portal-panel portal-billing">
           <div className="portal-panel-heading">
