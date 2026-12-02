@@ -30,7 +30,7 @@ docker run -d \
   --name lldap-subscribe-bot \
   --restart unless-stopped \
   --env-file discord.env \
-  watlingj/lldap-subscribe-bot:0.1.5
+  watlingj/lldap-subscribe-bot:0.1.6
 ```
 
 No published ports or persistent volume are required.
