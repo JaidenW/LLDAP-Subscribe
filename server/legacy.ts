@@ -15,14 +15,23 @@ export async function guildRolesFor(id: string): Promise<string[]> {
   if (!config.enabled || !config.guildId || !config.botToken)
     throw Error('Discord is unavailable.');
   const r = await fetch(
-    'https://discord.com/api/v10/guilds/' + config.guildId + '/members/' + id,
+    'https://discord.com/api/v10/guilds/' + config.guildId.trim() + '/members/' + id,
     {
-      headers: { Authorization: 'Bot ' + config.botToken },
+      headers: { Authorization: 'Bot ' + config.botToken.trim() },
       signal: AbortSignal.timeout(6000),
     },
   );
   if (r.status === 404) return [];
-  if (!r.ok) throw Error('Discord membership lookup unavailable.');
+  if (!r.ok) {
+    const guidance = r.status === 401
+      ? 'An administrator must check the saved Discord bot token.'
+      : r.status === 403
+        ? 'An administrator must check the server ID and ensure the saved bot is installed in that server.'
+        : r.status === 429
+          ? 'Discord is rate limiting requests. Wait before retrying.'
+          : 'Retry shortly or ask an administrator to check the Discord configuration.';
+    throw Error(`Discord membership lookup failed (HTTP ${r.status}). ${guidance}`);
+  }
   const { roles } = await r.json();
   if (!Array.isArray(roles) || !roles.every((v) => typeof v === 'string'))
     throw Error('Invalid guild member response.');

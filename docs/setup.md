@@ -131,6 +131,9 @@ The preview lists excluded accounts. A reviewed batch records each member's outc
 | The directory test succeeds, but setting a password fails. | Check **LDAP password setup URL**, its port, and the bind account's permissions. Test a password change from a non-admin member profile. |
 | Checkout is unavailable. | Check Direct Pay is off, Stripe keys and the signing secret belong to the same environment, and all three paid-signup variables in step 4 are set. |
 | Payment succeeded, but the member closed the setup page. | Use **Already paid? Finish setup** with the checkout email. Check the Stripe webhook delivery and Resend delivery logs if the link doesn't arrive. |
+| `/register` asks for a new link immediately. | Confirm both containers have the same `LLDAP_SUBSCRIBE_BOT_SECRET`, recreate them after environment changes, and request a fresh ten-minute link. Check host clocks if the secret matches. |
+| Discord authorization fails. | Start a fresh verification. Check the reported HTTP error: rejected client credentials require updating saved OAuth settings; rejected codes can be expired, reused, or tied to another callback URL. Register the exact redirect shown in administration. |
+| Linking works, but unlinking fails. | OAuth linking does not prove the bot can remove roles. Check the saved bot token and server ID, grant **Manage Roles**, and move the bot above both configured channel-access roles. Use ordinary roles, separate from integration-managed and eligibility roles. Failed role removal keeps the account link in place. |
 
 ## Run from source with Node.js
 

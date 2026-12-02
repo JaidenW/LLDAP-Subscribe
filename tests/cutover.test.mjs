@@ -107,10 +107,18 @@ test('directory handoff, Discord registration, imports and membership adjustment
   const real = globalThis.fetch;
   let discordIdentity = legacy,
     role = 'paid';
+  let oauthFailure = null;
+  let removalStatus = 204;
+  let removalNetworkFailure = false;
+  let lookupStatus = 200;
   globalThis.fetch = async (url, options) => {
     if (url.endsWith('/oauth2/token')) {
       assert.equal(options.body.get('client_id'), 'saved-client');
       assert.equal(options.body.get('client_secret'), 'saved-oauth-secret');
+      if (oauthFailure) return Response.json({
+        error: oauthFailure.error,
+        error_description: 'provider response containing saved-oauth-secret and authorization code',
+      }, { status: oauthFailure.status });
       return Response.json({ access_token: 'token' });
     }
     if (url.endsWith('/guilds/guild/roles')) return Response.json([
@@ -119,8 +127,14 @@ test('directory handoff, Discord registration, imports and membership adjustment
     ]);
     if (url.endsWith('/users/@me'))
       return Response.json({ id: discordIdentity, username: 'discord-member' });
-    if (url.includes('/roles/')) return new Response(null, { status: 204 });
-    if (url.includes('/members/')) return Response.json({ roles: [role] });
+    if (url.includes('/roles/')) {
+      if (options.method === 'DELETE') {
+        if (removalNetworkFailure) throw Error('network detail containing saved-oauth-secret');
+        return new Response(null, { status: removalStatus });
+      }
+      return new Response(null, { status: 204 });
+    }
+    if (url.includes('/members/')) return Response.json({ roles: [role] }, { status: lookupStatus });
     throw Error('Unexpected provider request');
   };
   t.after(() => {
@@ -313,6 +327,44 @@ test('directory handoff, Discord registration, imports and membership adjustment
   assert.equal((await verifyLink(other)).status, 409);
   assert.equal((await verifyLink(legacy)).status, 302);
   assert.equal(storage.getUser(userId).discordVerified, true);
+  for (const failure of [
+    { status: 401, error: 'invalid_client', message: /client ID or client secret was rejected/ },
+    { status: 400, error: 'invalid_grant', message: /authorization code may be expired, already used/ },
+    { status: 400, error: 'redirect_uri_mismatch', message: /callback URL/ },
+    { status: 429, error: 'slow_down', message: /rate limiting/ },
+    { status: 502, error: 'unexpected', message: /HTTP 502/ },
+  ]) {
+    oauthFailure = failure;
+    const rejected = await verifyLink(legacy);
+    assert.equal(rejected.status, 409);
+    assert.match(rejected.data, failure.message);
+    assert.ok(!rejected.data.includes('saved-oauth-secret'));
+    assert.equal(storage.getUser(userId).discordVerified, true);
+  }
+  oauthFailure = null;
+  for (const [status, message] of [
+    [401, /bot token/], [403, /Manage Roles/], [429, /rate limiting/], [502, /HTTP 502/],
+  ]) {
+    removalStatus = status;
+    const rejected = await request('user/unlink-discord', { userId }, member.cookie);
+    assert.equal(rejected.status, 500);
+    assert.match(rejected.data.error, message);
+    assert.equal(storage.getUser(userId).discordVerified, true);
+    assert.equal(storage.getUser(userId).discordId, legacy);
+  }
+  removalNetworkFailure = true;
+  const unreachable = await request('user/unlink-discord', { userId }, member.cookie);
+  assert.equal(unreachable.status, 500);
+  assert.match(unreachable.data.error, /could not be reached/);
+  assert.ok(!unreachable.data.error.includes('saved-oauth-secret'));
+  assert.equal(storage.getUser(userId).discordVerified, true);
+  removalNetworkFailure = false;
+  removalStatus = 404;
+  assert.equal((await request('user/unlink-discord', { userId }, member.cookie)).status, 200);
+  assert.equal(storage.getUser(userId).discordVerified, false);
+  assert.equal(storage.getUser(userId).discordId, undefined);
+  removalStatus = 204;
+  assert.equal((await verifyLink(legacy)).status, 302);
   await a('adjustments/orders', {
     records: legacy + ',order_1',
     confirm: true,
@@ -352,6 +404,13 @@ test('directory handoff, Discord registration, imports and membership adjustment
       start.cookie,
     );
   }
+  for (const [status, message] of [[401, /bot token/], [403, /installed in that server/], [429, /rate limiting/]]) {
+    lookupStatus = status;
+    const rejected = await register(newId);
+    assert.equal(rejected.status, 409);
+    assert.match(rejected.data, message);
+  }
+  lookupStatus = 200;
   assert.equal((await register(other)).status, 409);
   role = 'channels';
   assert.equal((await register(newId)).status, 409);

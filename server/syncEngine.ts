@@ -323,7 +323,7 @@ class SyncEngine {
           settings.discord.lifetimeRoleId,
         ].filter(Boolean),
       ))
-        if (!(await discordService.removeRole(user.discordId, role)))
+        if (!(await discordService.removeRole(user.discordId, role, { throwOnFailure: true })))
           throw Error('Discord is unavailable. Retry unlinking.');
     }
     user.discordVerified = false;

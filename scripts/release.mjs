@@ -59,7 +59,7 @@ async function main() {
   const options = {
     github: 'JaidenW/LLDAP-Subscribe',
     docker: 'watlingj/lldap-subscribe',
-    version: '0.1.0',
+    version: JSON.parse(await readFile(path.join(project, 'package.json'), 'utf8')).version,
     platforms: 'linux/amd64,linux/arm64',
   };
   let publish = false;
@@ -67,7 +67,7 @@ async function main() {
     const key = flags[i].replace(/^--/, '');
     if (key === 'help') {
       console.log(
-        'node scripts/release.mjs [--version 0.1.0] [--github JaidenW/LLDAP-Subscribe] [--docker watlingj/lldap-subscribe] [--platforms linux/amd64,linux/arm64] [--publish]',
+        'node scripts/release.mjs [--version ' + options.version + '] [--github JaidenW/LLDAP-Subscribe] [--docker watlingj/lldap-subscribe] [--platforms linux/amd64,linux/arm64] [--publish]',
       );
       console.log(
         'Without --publish, prepares and checks a local release. --publish creates public repositories and uploads source and images.',

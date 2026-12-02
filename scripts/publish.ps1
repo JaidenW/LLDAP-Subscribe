@@ -1,8 +1,11 @@
 param(
-  [string]$Version = '0.1.0',
+  [string]$Version,
   [switch]$Publish
 )
 $ErrorActionPreference = 'Stop'
+if (-not $Version) {
+  $Version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '../package.json') -Raw | ConvertFrom-Json).version
+}
 $releaseArguments = @((Join-Path $PSScriptRoot 'release.mjs'), '--version', $Version)
 if ($Publish) { $releaseArguments += '--publish' }
 & node @releaseArguments

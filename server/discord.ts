@@ -147,31 +147,48 @@ class DiscordService {
   /**
    * Remove Discord Role from a user (Demotion)
    */
-  public async removeRole(discordUserId: string, roleId: string): Promise<boolean> {
+  public async removeRole(
+    discordUserId: string,
+    roleId: string,
+    options: { throwOnFailure?: boolean } = {},
+  ): Promise<boolean> {
     const config = this.getConfig();
-    if (!config.enabled || !roleConfigSafe() || !config.botToken || !config.guildId || !roleId || !discordUserId) return false;
+    const fail = (message: string): false => {
+      console.warn('[Discord] ' + message);
+      if (options.throwOnFailure) throw Error(message);
+      return false;
+    };
+    if (!config.enabled)
+      return fail('Discord integration is disabled. Enable it before removing linked account roles.');
+    if (!roleConfigSafe())
+      return fail('Discord channel-access roles overlap registration eligibility roles. An administrator must select separate roles.');
+    if (!config.botToken?.trim() || !config.guildId?.trim() || !roleId?.trim() || !discordUserId?.trim())
+      return fail('Discord role removal is not configured. An administrator must check the bot token, server ID, and channel-access roles.');
 
+    let res: Response;
     try {
       const cleanUserId = discordUserId.trim();
       const cleanRoleId = roleId.trim();
       const cleanGuildId = config.guildId.trim();
 
       const url = `https://discord.com/api/v10/guilds/${cleanGuildId}/members/${cleanUserId}/roles/${cleanRoleId}`;
-      const res = await fetch(url, {
+      res = await fetch(url, {
         method: 'DELETE',
         headers: this.getHeaders(),
         signal: AbortSignal.timeout(5000),
       });
-
-      if (!res.ok && res.status !== 404) {
-        console.warn(`[Discord] Could not remove role ${roleId} from user ${discordUserId}: HTTP ${res.status}`);
-        return false;
-      }
-      return true;
-    } catch (err: any) {
-      console.warn(`[Discord] Role removal error: ${err.message}`);
-      return false;
+    } catch {
+      return fail('Discord could not be reached while removing account roles. Retry unlinking shortly.');
     }
+    if (res.ok || res.status === 404) return true;
+    const guidance = res.status === 401
+      ? 'An administrator must update the saved Discord bot token.'
+      : res.status === 403
+        ? 'An administrator must check server access, grant the bot Manage Roles, and place its role above all configured channel-access roles. Integration-managed roles cannot be removed by this bot.'
+        : res.status === 429
+          ? 'Discord is rate limiting requests. Wait before retrying.'
+          : 'An administrator must check the Discord configuration, or retry if Discord is temporarily unavailable.';
+    return fail(`Discord role removal failed (HTTP ${res.status}). ${guidance}`);
   }
 
   public async syncChannelRoles(id:string,rank:'active'|'lifetime'|'inactive') {

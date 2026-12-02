@@ -1,6 +1,6 @@
 services:
   lldap-subscribe:
-    image: watlingj/lldap-subscribe:0.1.0
+    image: watlingj/lldap-subscribe:0.1.1
     restart: unless-stopped
     env_file: .env
     ports:
@@ -9,7 +9,7 @@ services:
       - lldap-subscribe-data:/app/data
 
   discord-bot:
-    image: watlingj/lldap-subscribe-bot:0.1.0
+    image: watlingj/lldap-subscribe-bot:0.1.1
     restart: unless-stopped
     environment:
       APP_URL: ${APP_URL}

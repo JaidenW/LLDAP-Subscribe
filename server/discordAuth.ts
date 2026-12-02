@@ -112,7 +112,22 @@ discordAuth.get('/callback', async (req, res) => {
       }),
       signal: AbortSignal.timeout(8000),
     });
-    if (!token.ok) throw Error('Discord authorization expired.');
+    if (!token.ok) {
+      const failure = await token.json().catch(() => ({}));
+      const reason = failure?.error === 'invalid_client'
+        ? 'The saved OAuth client ID or client secret was rejected. An administrator must check Discord settings.'
+        : failure?.error === 'invalid_grant'
+          ? 'Start a new Discord verification. The authorization code may be expired, already used, or associated with a different callback URL.'
+          : failure?.error === 'redirect_uri_mismatch'
+            ? 'An administrator must match APP_URL and the registered Discord OAuth callback URL.'
+            : token.status === 429
+              ? 'Discord is rate limiting requests. Wait before starting a new verification.'
+              : 'Start a new verification. If it keeps failing, ask an administrator to check the saved OAuth credentials and callback URL.';
+      // Do not log or echo provider response bodies: they can contain credentials or codes.
+      const message = `Discord authorization failed (HTTP ${token.status}). ${reason}`;
+      console.warn('[Discord] ' + message);
+      throw Error(message);
+    }
     const me = await fetch('https://discord.com/api/v10/users/@me', {
       headers: { Authorization: 'Bearer ' + (await token.json()).access_token },
       signal: AbortSignal.timeout(8000),
