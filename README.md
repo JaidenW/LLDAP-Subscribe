@@ -9,9 +9,9 @@ Members can sign in, manage their profile and subscription, and link Discord. Ad
 
 ## Quick start
 
-Requires **Docker Compose** and a running **LLDAP** server. Paid signup also needs Stripe and a verified Resend sender.
+Install the prebuilt image from [Docker Hub](https://hub.docker.com/r/watlingj/lldap-subscribe) — no clone or build required. You need Docker and a running **LLDAP** server. Paid signup also needs Stripe and a verified Resend sender.
 
-Download `compose.release.yaml` and `.env.example` from a [published release](https://github.com/JaidenW/LLDAP-Subscribe/releases), then run in that folder:
+Save [compose.release.yaml](compose.release.yaml) and [.env.example](.env.example) in a new folder, then run:
 
 ```sh
 cp .env.example .env
@@ -20,11 +20,24 @@ docker compose -f compose.release.yaml up -d
 
 On PowerShell, use `Copy-Item .env.example .env`. To build from a checkout instead, use `docker compose up -d --build`.
 
+<details>
+<summary>Run directly with Docker instead</summary>
+
+Save [.env.example](.env.example) as `.env`, then run this command in the same folder (works in Bash and PowerShell):
+
+```sh
+docker run -d --name lldap-subscribe --restart unless-stopped --env-file .env -p 127.0.0.1:3000:3000 -v lldap-subscribe-data:/app/data watlingj/lldap-subscribe:latest
+```
+
+Retrieve the setup password with `docker exec lldap-subscribe cat /app/data/setup-password`, then follow **Configure** below. To apply `.env` changes, stop and remove the container, then rerun the command above. The named data volume is preserved.
+
+</details>
+
 Open **http://localhost:3000** on the Docker host. The port is bound to localhost; for a remote host, use `ssh -L 3000:127.0.0.1:3000 user@your-server`.
 
 ## Configure
 
-1. Open **Administration** in the footer. Retrieve the initial setup password:
+1. Open **Administration** in the footer. For Compose installs, retrieve the initial setup password:
 
    ```sh
    docker compose -f compose.release.yaml exec lldap-subscribe cat /app/data/setup-password
@@ -60,14 +73,16 @@ Test a full signup with Stripe test keys before switching to matching live keys 
 
 ## Maintenance
 
-For published images:
+Back up `.env`, the `lldap-subscribe-data` volume, and LLDAP before updating. Run one web instance per volume. **`docker compose down -v` deletes the data volume.**
+
+For Compose installs:
 
 ```sh
 docker compose -f compose.release.yaml pull
 docker compose -f compose.release.yaml up -d
 ```
 
-Back up `.env`, the `lldap-subscribe-data` volume, and LLDAP before updating. Run one web instance per volume. **`docker compose down -v` deletes the data volume.**
+For direct Docker installs, run `docker pull watlingj/lldap-subscribe:latest`, then `docker stop lldap-subscribe` and `docker rm lldap-subscribe`. Rerun the install command to recreate the container with its existing data volume.
 
 [Recovery, upgrades & troubleshooting](docs/setup.md#updates-and-backups) · [Development](docs/setup.md#run-from-source-with-nodejs) · [Release publishing](docs/releasing.md)
 

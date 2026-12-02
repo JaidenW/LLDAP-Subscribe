@@ -1,0 +1,5 @@
+**
+!.dockerignore
+!Dockerfile
+!register.py
+!LICENSE

@@ -9,6 +9,7 @@ coverage/
 /data/
 /.release/
 /SHA256SUMS
+/publish-docker.local.ps1
 /.membership-test-*/
 *.pem
 *.key

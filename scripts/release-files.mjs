@@ -27,6 +27,7 @@ export const assets = [
   'public/dusk.mp4',
   'public/dusk.webp',
   'bot/Dockerfile',
+  'bot/.dockerignore',
   'bot/register.py',
   'bot/LICENSE',
 ];

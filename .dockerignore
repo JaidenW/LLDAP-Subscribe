@@ -25,3 +25,4 @@
 **/.git/**
 **/*.log
 **/*.bak
+**/publish-docker.local.ps1
