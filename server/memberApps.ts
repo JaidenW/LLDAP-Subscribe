@@ -41,7 +41,7 @@ export function parseMemberApps(value: unknown, current?: MemberAppsConfig): Mem
     if (id !== 'plex' && next[id].enabled && !next[id].url)
       throw Error('Add the ' + name + ' link before enabling it.');
   if (next.plex.enabled && !next.discordInviteUrl)
-    throw Error('Add a Discord invite or support link for Plex invitations.');
+    throw Error('Add a Discord invite or support link in the Discord tab for Plex invitations.');
   return next;
 }
 

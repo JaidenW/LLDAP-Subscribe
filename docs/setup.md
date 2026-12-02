@@ -151,7 +151,9 @@ In PowerShell, set `$env:NODE_ENV = 'production'` and then run `npm start`. This
 
 ## Member apps
 
-Open **Administration → Member apps** and enable the services you use. Emby and Jellyfin require a server link; their servers must already accept your membership accounts. Plex uses its own account: enable it and supply a Discord invite or support link so members can request an invitation. A Plex web link is optional.
+Open **Administration → Member apps** and enable the services you use. Emby and Jellyfin require a server link; their servers must already accept your membership accounts. Plex uses its own account: enable it and supply a Discord invite or support link in **Administration → Discord** so members can request an invitation. A Plex web link is optional.
+
+The **Discord invite or support link** is configured in **Administration → Discord**. It also adds a **Join our Discord** button beneath the homepage Membership tagline and works without enabling the bot. Existing saved invite links are retained.
 
 Only enabled apps appear in **My account → Your apps**. Each card includes Android and iOS download links. Emby and Jellyfin have a collapsible **App setup** block with a copy button for the server address, username, and a reminder to enter the membership password. Set **Mobile server address** in administration if it differs from the web link; otherwise the server link is used. Plex members use their own Plex account after receiving an invitation. App links are available to signed-in members, and launch/invitation buttons require an active membership. Disabling an app hides its card while retaining its saved link. Apps start disabled on upgrades; the existing single-service button remains until apps are enabled.
 
@@ -159,7 +161,7 @@ Compose uses the short container names `lldap-subscribe` and `lldap-subscribe-bo
 
 ## Branding and member photos
 
-Branding is editable in **Administration → Branding**. Choose text and an icon or upload a navigation logo. Set the banner logo and tagline independently. Favicon uploads accept ICO directly or convert a PNG, JPEG or WebP to a 64 × 64 PNG. Images are saved in the persistent site database.
+Branding is editable in **Administration → Branding**. Choose text and an icon or upload a navigation logo. Set the banner logo and tagline independently. Favicon uploads accept ICO directly or convert a PNG, JPEG or WebP to a 64 × 64 PNG. Images are saved in the persistent site database. Under **Discord & link preview**, set the embed title and description; blank fields follow the site name. Shared links include the favicon, a contained logo, and a website button. Discord caches previews; try sharing a new query string after saving, such as `?preview=2`.
 
 Member photos load from LLDAP on account entry and when returning to the page. Profile uploads accept PNG, JPEG and WebP up to 5 MB and convert them to JPEG for LLDAP. Saving a photo requires the member’s current password. Other applications can read the same photo through LLDAP’s `jpegPhoto` attribute. [LLDAP avatar schema](https://github.com/lldap/lldap/blob/main/schema.graphql)
 

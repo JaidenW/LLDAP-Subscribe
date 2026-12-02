@@ -134,6 +134,7 @@ export interface AdminStats {
 }
 
 export interface PublicConfig {
+  discordInviteUrl?: string;
   memberApps?: import("./memberApps").MemberAppsConfig | null;
   branding?: import("./branding").Branding;
   serviceUrl: string;

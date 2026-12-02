@@ -1,4 +1,5 @@
 import './member-apps.css';
+import { normalizeMemberApps } from '../memberApps';
 import {BrandingSettings} from './BrandingSettings';
 import { MemberAppsSettings } from './MemberAppsSettings';
 import { MemberAdjustments } from './MemberAdjustments';
@@ -1429,6 +1430,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats }) 
               </button>
             </div>
 
+            <label className="discord-invite-setting">Discord invite or support link
+              <input type="url" maxLength={2048} required={settings.memberApps?.plex.enabled} value={settings.memberApps?.discordInviteUrl || ''} placeholder="https://discord.gg/your-invite" onChange={e => setSettings({ ...settings, memberApps: { ...normalizeMemberApps(settings.memberApps), discordInviteUrl: e.target.value } })} />
+              <small>Shown below Membership on the homepage and in member app help. Required for Plex invitations; works even when bot integration is disabled.</small>
+            </label>
             {discordTestResult && (
               <div
                 className={`p-3.5 rounded-xl border text-xs ${

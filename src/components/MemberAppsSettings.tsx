@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowUpRight, CirclePlay, MessageCircle, Play, Save, TvMinimalPlay } from 'lucide-react';
+import { ArrowUpRight, CirclePlay, Play, Save, TvMinimalPlay } from 'lucide-react';
 import { appDefinitions, normalizeMemberApps, type MemberAppsConfig } from '../memberApps';
 
 const icons = { emby: CirclePlay, jellyfin: TvMinimalPlay, plex: Play };
@@ -21,7 +21,7 @@ export function MemberAppsSettings({ initial, onSaved }: {
     try {
       const response = await fetch('/api/admin/settings', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ memberApps: value }),
+        body: JSON.stringify({ memberApps: Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'discordInviteUrl')) }),
       });
       const data = await response.json();
       if (!response.ok) throw Error(data.error || 'Could not save app settings.');
@@ -47,7 +47,7 @@ export function MemberAppsSettings({ initial, onSaved }: {
                   <h4>{name}</h4>
                   <label className="app-enable"><input type="checkbox" checked={value[id].enabled} onChange={event => change({ ...value, [id]: { ...value[id], enabled: event.target.checked } })} aria-label={'Enable ' + name} /><span>Enable</span></label>
                 </div>
-                <p>{id === 'plex' ? 'Members request an invitation through Discord.' : 'Use a server that accepts your membership accounts.'}</p>
+                <p>{id === 'plex' ? 'Members request an invitation through Discord. Set the invite link in the Discord tab.' : 'Use a server that accepts your membership accounts.'}</p>
                 <label>{name} {id === 'plex' ? 'web link (optional)' : 'server link'}
                   <input type="url" value={value[id].url} disabled={!value[id].enabled} required={value[id].enabled && id !== 'plex'} maxLength={2048} placeholder={id === 'plex' ? 'https://app.plex.tv/desktop/' : 'https://' + id + '.example.org'} onChange={event => change({ ...value, [id]: { ...value[id], url: event.target.value } })} />
                 </label>
@@ -60,10 +60,6 @@ export function MemberAppsSettings({ initial, onSaved }: {
             );
           })}
         </div>
-        <label className="app-settings-discord"><span><MessageCircle size={16} aria-hidden="true" /> Discord invite or support link</span>
-          <input type="url" value={value.discordInviteUrl} required={value.plex.enabled} maxLength={2048} placeholder="https://discord.gg/your-invite" onChange={event => change({ ...value, discordInviteUrl: event.target.value })} />
-          <small>Required for Plex invitations. Also shown as a help link for Emby and Jellyfin.</small>
-        </label>
       </fieldset>
       <div className="app-settings-save">
         {feedback && <p role={failed ? 'alert' : 'status'}>{feedback}</p>}

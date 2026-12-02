@@ -10,12 +10,14 @@ export function validateBranding(value: unknown) {
     ['name', 80],
     ['bannerText', 120],
     ['tagline', 200],
+    ['embedTitle', 100],
+    ['embedDescription', 300],
   ] as const)
     if (
       key in b &&
       (typeof b[key] !== 'string' ||
         b[key].length > max ||
-        (key !== 'tagline' && !b[key].trim()))
+        (['name', 'bannerText'].includes(key) && !b[key].trim()))
     )
       return 'Check the branding text lengths.';
   for (const key of ['mode', 'bannerMode'])

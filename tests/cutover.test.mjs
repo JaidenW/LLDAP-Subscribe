@@ -9,6 +9,7 @@ import {
   existsSync,
 } from 'node:fs';
 import { createHmac } from 'node:crypto';
+import sharp from 'sharp';
 import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -18,6 +19,8 @@ test('directory handoff, Discord registration, imports and membership adjustment
   t.after(() => rmSync(dir, { force: true, recursive: true }));
   cpSync('server', join(dir, 'server'), { recursive: true });
   cpSync('server.ts', join(dir, 'server.ts'));
+  mkdirSync(join(dir, 'dist'));
+  cpSync('index.html', join(dir, 'dist/index.html'));
   mkdirSync(join(dir, 'src'));
   cpSync('src/plans.ts', join(dir, 'src/plans.ts'));
   cpSync('src/branding.ts', join(dir, 'src/branding.ts'));
@@ -334,6 +337,41 @@ test('directory handoff, Discord registration, imports and membership adjustment
   assert.equal((await request('public-config')).data.branding.name,'Test brand');
   assert.equal((await a('settings',{branding:{favicon:'data:image/png;base64,bm90LXBuZw=='}})).status,400);
   assert.equal(storage.getSettings().branding.icon,'moon');
+  assert.equal((await a('settings',{branding:{embedTitle:'Join Test brand',embedDescription:'Plans, access & community.'}})).status,200);
+  assert.equal((await a('settings',{branding:{embedTitle:'x'.repeat(101)}})).status,400);
+  assert.equal((await a('settings',{branding:{embedDescription:42}})).status,400);
+  for (const path of ['/', '/index.html', '/account?ticket=private-ticket']) {
+    const response = await real(origin + path, {headers:{'user-agent':'Discordbot/2.0'}});
+    assert.equal(response.status,200);
+    assert.equal(response.headers.get('cache-control'),'no-store');
+    const html = await response.text();
+    assert.ok(html.includes('<title>Join Test brand</title>'));
+    assert.match(html,/property="og:type" content="rich"/);
+    assert.match(html,/Plans, access &amp; community./);
+    assert.match(html,/id="discord:component-embed"/);
+    assert.doesNotMatch(html,/private-ticket/);
+  }
+  const png=await sharp({create:{width:600,height:100,channels:4,background:'#8000ff'}}).png().toBuffer();
+  const imageData='data:image/png;base64,'+png.toString('base64');
+  assert.equal((await a('settings',{branding:{mode:'image',logo:imageData,favicon:imageData}})).status,200);
+  const brandedHtml=await (await real(origin+'/')).text();
+  assert.ok(brandedHtml.includes('api/branding/share/logo.png'));
+  for (const kind of ['logo','icon']) {
+    const imageResponse=await real(origin+'/api/branding/share/'+kind+'.png');
+    assert.equal(imageResponse.status,200);
+    assert.equal(imageResponse.headers.get('content-type'),'image/png');
+    const image=await sharp(Buffer.from(await imageResponse.arrayBuffer())).metadata();
+    assert.equal(image.width,kind==='logo'?480:64);
+    assert.equal(image.height,kind==='logo'?160:64);
+  }
+  assert.equal((await real(origin+'/api/branding/share/missing.png')).status,404);
+  assert.equal((await request('public-config')).data.discordInviteUrl, configuredApps.discordInviteUrl);
+  assert.equal((await a('settings',{memberApps:{discordInviteUrl:'javascript:alert(1)'}})).status,400);
+  assert.equal((await a('settings',{memberApps:{discordInviteUrl:'https://discord.gg/updated'}})).status,200);
+  assert.equal((await request('public-config')).data.discordInviteUrl,'https://discord.gg/updated');
+  assert.equal((await a('settings',{memberApps:{emby:{url:'https://updated.example.org'}}})).status,200);
+  assert.equal(storage.getSettings().memberApps.discordInviteUrl,'https://discord.gg/updated');
+  await a('settings',{memberApps:configuredApps});
   assert.equal((await a('lldap/import?preview=1', {})).data.imported, 3);
   assert.equal(storage.getUsers().length, 0);
   await a('lldap/import', {});

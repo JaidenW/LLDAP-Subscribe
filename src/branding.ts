@@ -16,6 +16,8 @@ export interface Branding {
   bannerLogo: string;
   tagline: string;
   favicon: string;
+  embedTitle: string;
+  embedDescription: string;
 }
 export const defaultBranding: Branding = {
   name: 'LLDAP-Subscribe',
@@ -27,4 +29,14 @@ export const defaultBranding: Branding = {
   bannerLogo: '',
   tagline: 'Membership',
   favicon: '',
+  embedTitle: '',
+  embedDescription: '',
 };
+
+export function shareText(branding?: Partial<Branding>) {
+  const name = branding?.name || defaultBranding.name;
+  return {
+    title: branding?.embedTitle?.trim() || name + ' — Membership',
+    description: branding?.embedDescription?.trim() || 'Choose your billing cycle and manage your ' + name + ' membership.',
+  };
+}

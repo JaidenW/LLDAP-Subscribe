@@ -939,6 +939,19 @@ footer button:hover,
 .branding-upload {display:grid;gap:12px}
 .branding-upload img {max-width:260px;max-height:100px;object-fit:contain}
 .branding-preview {display:flex;align-items:center;padding:16px;border-radius:8px;background:#09090b}
+.branding-settings textarea {width:100%;resize:vertical;min-width:0;background:#17131d;border:1px solid #453a50;border-radius:8px;padding:10px;color:inherit}
+.share-preview {display:grid;gap:10px;min-width:0;padding:18px;border-left:3px solid #8000ff;border-radius:8px;background:#17131d;overflow-wrap:anywhere}
+.share-preview-heading {display:flex;align-items:center;gap:8px;font-size:12px;color:#c5b9d0}
+.share-preview .share-preview-icon {width:24px;height:24px;object-fit:contain}
+.share-preview p {margin:0;white-space:pre-wrap}
+.share-preview .share-preview-logo {width:100%;max-width:480px;height:120px;max-height:none;object-fit:contain}
+.share-preview-button {justify-self:start;padding:7px 12px;border:1px solid #453a50;border-radius:6px;font-size:12px}
+.discord-invite-setting {display:grid;gap:8px;font-size:13px}
+.discord-invite-setting input {width:100%;min-width:0;padding:10px;border:1px solid #37323c;border-radius:8px;background:#09090b;color:inherit}
+.discord-invite-setting small {color:#a89aaf;line-height:1.5}
+.poster-discord {display:inline-flex;align-items:center;gap:9px;margin-top:22px;padding:10px 15px;border:1px solid #a58bc04a;border-radius:8px;background:#17101fc9;color:#e9dcf3;font-size:12px;text-decoration:none;transition:background .15s,border-color .15s}
+.poster-discord:hover {background:#30203c;border-color:#b399cc8a}
+.poster-discord:focus-visible {outline:2px solid #d5b0ff;outline-offset:4px}
 .site-loader {position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:#09090b;opacity:1;transition:opacity 280ms ease-in-out}
 .site-loader-exiting {opacity:0;pointer-events:none}
 .cylon-eye {animation:loader-reveal 240ms ease-in-out 100ms both}

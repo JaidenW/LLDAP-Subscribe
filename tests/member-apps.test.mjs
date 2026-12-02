@@ -85,6 +85,7 @@ test('administration exposes one independent enable control for every app', asyn
   assert.match(html, /aria-label="Enable Emby"/);
   assert.match(html, /aria-label="Enable Jellyfin" checked=""/);
   assert.match(html, /aria-label="Enable Plex"/);
-  assert.match(html, /Discord invite or support link/);
+  assert.doesNotMatch(html, /Discord invite or support link/);
+  assert.match(html, /Set the invite link in the Discord tab/);
   assert.equal((html.match(/Mobile server address/g) || []).length, 2);
 });

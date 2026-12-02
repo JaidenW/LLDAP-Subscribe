@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { defaultBranding, type Branding } from '../branding';
+import { defaultBranding, shareText, type Branding } from '../branding';
 import { BrandMark } from './BrandMark';
 
 export function BrandingSettings({
@@ -208,6 +208,22 @@ export function BrandingSettings({
           PNG, JPEG and WebP uploads become a 64 × 64 PNG favicon. ICO files can
           be used directly.
         </p>
+      </fieldset>
+      <fieldset disabled={busy}>
+        <legend>Discord &amp; link preview</legend>
+        <label>Embed title
+          <input maxLength={100} value={value.embedTitle} placeholder={shareText({ name: value.name }).title} onChange={e => change('embedTitle', e.target.value)} />
+        </label>
+        <label>Embed description
+          <textarea rows={3} maxLength={300} value={value.embedDescription} placeholder={shareText({ name: value.name }).description} onChange={e => change('embedDescription', e.target.value)} />
+        </label>
+        <small>Leave blank to use the site name and default description. The preview uses your favicon and navigation logo (or banner logo), with a link to your website.</small>
+        <div className="share-preview">
+          <div className="share-preview-heading">{value.favicon && <img className="share-preview-icon" src={value.favicon} alt="" />}<span>{value.name}</span></div>
+          <strong>{shareText(value).title}</strong><p>{shareText(value).description}</p>
+          {(value.mode === 'image' && value.logo || value.bannerMode === 'image' && value.bannerLogo) && <img className="share-preview-logo" src={value.mode === 'image' && value.logo || value.bannerLogo} alt={value.name + ' logo'} />}
+          <span className="share-preview-button">Visit website ↗</span>
+        </div>
       </fieldset>
       {message && <p role="status">{message}</p>}
       <button className="primary" disabled={busy}>

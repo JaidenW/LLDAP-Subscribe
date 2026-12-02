@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ChevronRight,
+  MessageCircle,
   Ticket,
   TvMinimalPlay,
   UserRoundPlus,
@@ -158,6 +159,7 @@ export function SalesLanding({
             ? <img className="banner-logo" src={config.branding.bannerLogo} alt={config.branding.bannerText || config.branding.name}/>
             : config?.branding?.bannerText || 'LLDAP-Subscribe'}</h1>
           {(config?.branding?.tagline ?? 'Membership') && <div className="poster-sub"><i />{config?.branding?.tagline ?? 'Membership'}<i /></div>}
+          {config?.discordInviteUrl && <a className="poster-discord" href={config.discordInviteUrl} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden="true" />Join our Discord<ChevronRight size={14} aria-hidden="true" /></a>}
         </div>
       </section>
       <section className="membership-guide" aria-label="How membership works">

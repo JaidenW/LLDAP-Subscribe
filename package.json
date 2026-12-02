@@ -2,7 +2,7 @@
   "name": "lldap-subscribe",
   "private": true,
   "license": "GPL-3.0-only",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "type": "module",
   "scripts": {
     "dev": "tsx watch server.ts",
@@ -15,9 +15,11 @@
     "release": "node scripts/release.mjs"
   },
   "dependencies": {
+    "decode-ico": "^0.4.1",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "ldapts": "^9.2.0",
+    "sharp": "^0.35.6",
     "stripe": "^23.0.0"
   },
   "devDependencies": {

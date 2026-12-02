@@ -1,3 +1,4 @@
+import { shareText } from './branding';
 import { Preloader } from './components/Preloader';
 import { useState, useEffect, useCallback } from 'react';
 import { Navbar } from './components/Navbar';
@@ -45,12 +46,12 @@ export default function App() {
     if (user?.id) fetchConfig().catch(() => {});
   }, [fetchConfig, user?.id]);
   useEffect(() => {
-    const name = config?.branding?.name || 'LLDAP-Subscribe';
-    document.title = name + ' — Membership';
+    const { title, description: text } = shareText(config?.branding);
+    document.title = title;
     const description = document.querySelector('meta[name="description"]');
     description?.setAttribute(
       'content',
-      'Choose your billing cycle and manage your ' + name + ' membership.',
+      text,
     );
     let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
     const icon = config?.branding?.favicon;

@@ -87,13 +87,9 @@
 .app-enable { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12px; cursor: pointer; }
 .app-enable input { width: 16px; height: 16px; accent-color: #bc87ff; }
 .app-settings-card > label,
-.app-settings-discord { display: grid; gap: 7px; margin-top: 16px; color: #e3d6ed; font-size: 12px; }
 .app-settings input[type='url'] { min-width: 0; width: 100%; padding: 10px; border: 1px solid #4b3e55; border-radius: 7px; background: #0e0b12; color: #f4edf9; font-size: 13px; }
 .app-settings input[type='url']:disabled { opacity: .4; }
 .app-settings-card > a { margin-top: 9px; }
-.app-settings-discord { padding-top: 4px; max-width: 540px; }
-.app-settings-discord > span { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-.app-settings-discord small { color: #bfb2c9; line-height: 1.5; }
 .app-settings-save { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 14px; margin-top: 24px; }
 .app-settings-save p { margin-right: auto; font-size: 13px; color: #dcc7ee; }
 .app-settings-save button { display: inline-flex; align-items: center; gap: 8px; }

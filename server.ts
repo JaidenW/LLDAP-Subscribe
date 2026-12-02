@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { renderShareHead, shareImage } from './server/sharePreview.ts';
 import {validateBranding} from './server/branding.ts';
 import { parseMemberApps, publicMemberApps } from './server/memberApps.ts';
 import {adjustmentRouter} from './server/adjustments.ts';
@@ -32,12 +34,20 @@ export async function createApp() {
   app.use('/api/stripe/webhook', express.raw({ type: 'application/json' }));
   app.use(express.json({ limit: '10mb' }));
 
+  app.get('/api/branding/share/:kind.png', async (req, res) => {
+    if (!['logo', 'icon'].includes(req.params.kind)) { res.sendStatus(404); return; }
+    const image = await shareImage(storage.getSettings().branding, req.params.kind as 'logo' | 'icon');
+    if (!image) { res.sendStatus(404); return; }
+    res.set('Cache-Control', 'public, max-age=300').type('png').send(image.bytes);
+  });
+
   // --- Public Config ---
   app.get('/api/public-config', (req, res) => {
     res.set('Cache-Control', 'private, no-store');
     const settings = storage.getSettings();
     res.json({
       branding: settings.branding,
+      discordInviteUrl: settings.memberApps.discordInviteUrl,
       memberApps: subject(req, 'member') ? publicMemberApps(settings.memberApps) : null,
       serviceUrl: subject(req, 'member') ? settings.lldap.serviceUrl : '',
       monthlyPrice: settings.stripe.monthlyPrice,
@@ -540,10 +550,17 @@ export async function createApp() {
 
   // --- Vite & Static Handling ---
   if (process.env.NODE_ENV === 'production') {
-    app.use(express.static(path.resolve(__dirname, 'dist')));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
-    });
+    let template: Promise<string>;
+    const serveIndex: express.RequestHandler = async (req, res, next) => {
+      try {
+        template ||= readFile(path.resolve(__dirname, 'dist', 'index.html'), 'utf8');
+        const html = await renderShareHead(await template, storage.getSettings().branding, req.protocol + '://' + req.get('host'));
+        res.set('Cache-Control', 'no-store').type('html').send(html);
+      } catch (error) { next(error); }
+    };
+    app.get(['/', '/index.html'], serveIndex);
+    app.use(express.static(path.resolve(__dirname, 'dist'), { index: false }));
+    app.get('*', serveIndex);
   } else {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -553,9 +570,16 @@ export async function createApp() {
           ignored: ['**/data/**', '**/lldap-discord-db.json', '**/*.json'],
         },
       },
-      appType: 'spa',
+      appType: 'custom',
     });
     app.use(vite.middlewares);
+    app.get('*', async (req, res, next) => {
+      try {
+        const template = await readFile(path.resolve(__dirname, 'index.html'), 'utf8');
+        const html = await renderShareHead(template, storage.getSettings().branding, req.protocol + '://' + req.get('host'));
+        res.set('Cache-Control', 'no-store').type('html').send(await vite.transformIndexHtml(req.originalUrl, html));
+      } catch (error) { next(error); }
+    });
   }
 
   return app;

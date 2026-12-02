@@ -51,9 +51,13 @@ https://members.example.org/api/discord/callback
 
 Use your own domain. Set at least one `LEGACY_*_ROLE_ID` and use the same shared secret for both containers. Legacy registration requires an LLDAP `discordid` string attribute writable by directory administrators.
 
+## Branding
+
+In **Administration → Branding → Discord & link preview**, set the embed title and description. Shared links use your favicon and a contained site logo, plus a website button.
+
 ## Member apps
 
-In **Administration → Member apps**, enable Emby, Jellyfin, and Plex independently. Set Emby/Jellyfin server links and a Discord invite or support link for Plex invitations. An optional Plex web link is also available. App cards include Android/iOS downloads and copyable Emby/Jellyfin setup details. Only enabled apps appear on member profiles; configure your media servers to accept the appropriate accounts separately.
+In **Administration → Member apps**, enable Emby, Jellyfin, and Plex independently. Set Emby/Jellyfin server links, then configure the invite/support link under **Administration → Discord** for Plex invitations and the homepage Discord button. An optional Plex web link is also available. App cards include Android/iOS downloads and copyable Emby/Jellyfin setup details. Only enabled apps appear on member profiles; configure your media servers to accept the appropriate accounts separately.
 
 ## Paid signup
 
