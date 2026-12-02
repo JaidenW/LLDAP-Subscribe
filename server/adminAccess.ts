@@ -41,7 +41,6 @@ function initialize() {
       });
     password = readFileSync(secretPath, 'utf8');
   }
-  if (password === 'admin123') throw Error('Choose a private setup password.');
   storage.updateSettings({
     bootstrapAdmin: {
       username: admin.username,

@@ -6,16 +6,17 @@ For published images, use `docker compose -f compose.release.yaml` in place of `
 
 ## 1. Start LLDAP-Subscribe locally
 
-You need Docker with the Compose plugin and a running LLDAP server. Stripe and a verified Resend sender are needed when you enable paid signup. Discord is optional.
+You need Docker with the Compose plugin and a running LLDAP server. Stripe and a verified Resend sender are needed when you enable paid signup. Compose starts the website and Discord bot by default. Configure the Discord variables in `.env` using step 5 before starting both. For website-only use, leave them blank and append `lldap-subscribe` to the start command.
 
 Download or clone this repository, open a terminal in the folder containing [compose.yaml](../compose.yaml), and run the following commands.
 
 ```sh
 cp .env.example .env
+# Fill in the Discord settings in .env before starting both containers.
 docker compose up -d --build
 ```
 
-On PowerShell, use `Copy-Item .env.example .env` for the first command. Compose builds the image from this checkout, starts the web service, and creates a persistent volume for its data.
+On PowerShell, use `Copy-Item .env.example .env` for the first command. Compose builds the image from this checkout, starts the website and bot services, and creates a persistent volume for its data.
 
 Open **http://localhost:3000** on the Docker host. The initial port binding is loopback-only. For a remote Linux host, run `ssh -L 3000:127.0.0.1:3000 user@your-server` on your computer and open the same address. To inspect startup output, run `docker compose logs --tail=50 lldap-subscribe`.
 
@@ -31,7 +32,7 @@ Open **http://localhost:3000** on the Docker host. The initial port binding is l
 3. Select **Test connection**. Check the results for web sign-in, administrator group membership, and the native LDAP bind and base DN. The test reads the directory without saving settings or changing a password. Select **Confirm administrator** to verify web sign-in and group membership again, save the account and lock setup.
 4. Select **Lock Panel** and sign back in with your directory credentials. Other directory administrators can use their own accounts. Fresh installations start with an empty member list and real-payment mode.
 
-To provide your own initial password before first launch, set `LLDAP_SUBSCRIBE_SETUP_PASSWORD` in your private `.env`. Docker administrators can inspect container environment variables. For file-based provisioning, mount a read-only secret at e.g. `/run/secrets/lldap-subscribe_setup` and set `LLDAP_SUBSCRIBE_SETUP_PASSWORD_FILE` to that path. The file takes precedence. After confirmation you can remove the setting and recreate the container. The lock is stored in the data volume.
+To provide your own initial password before first launch, set `LLDAP_SUBSCRIBE_SETUP_PASSWORD` in your private `.env`, or add `-e LLDAP_SUBSCRIBE_SETUP_PASSWORD=admin123` to `docker run`. The direct Docker example uses `admin123`; replace it with your own password before running. A supplied password does not create a `setup-password` file and does not replace an already initialized password. Docker administrators can inspect container environment variables. For file-based provisioning, mount a read-only secret at e.g. `/run/secrets/lldap-subscribe_setup` and set `LLDAP_SUBSCRIBE_SETUP_PASSWORD_FILE` to that path. The file takes precedence. After confirmation you can remove the setting and recreate the container. The lock is stored in the data volume.
 
 When upgrading an existing installation, back up both databases. Use the existing custom setup passcode or supply one via the environment for the first upgraded start. An installation that still has the historical public default receives a generated password. Existing membership records stay in place.
 
@@ -92,13 +93,13 @@ For website-only installations, leave Discord disabled.
 4. Set `LLDAP_SUBSCRIBE_BOT_SECRET` to a random private value shared by the bot and website (at least 32 characters). Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Stop the old subscription bot at cutover. Keep the Upgrade.Chat integration that supplies legacy roles running. Start the replacement.
 
    ```sh
-   docker compose --profile discord up -d --build
+   docker compose up -d --build
    ```
 
 5. Test **Account settings → Link Discord** on a signed-in member, then test **/register** with an eligible Discord member. The command opens a ten-minute private link. The website checks Discord ownership, checks the guild role again and asks a new member for email, username and password. Existing directory members sign in normally. A website channel role alone cannot qualify someone for registration.
 6. When the imported groups and legacy role IDs are correct, set `LEGACY_ROLE_SYNC=true` and recreate the web container. **Sync now** or the periodic job reconciles imported Discord IDs against eligible roles. The first successful match establishes role-based management. An imported manual grant without a matching eligible role stays in place. A failed Discord lookup leaves access in place. Website-managed conversions and members without legacy Discord IDs keep their own access rules.
 
-To run the bot on another Docker host, copy the project and the bot's six environment settings from [compose.yaml](../compose.yaml) to that host and run `docker compose --profile discord up -d --build discord-bot`. The bot uses outbound Discord connections and generates links to the public website.
+To run the bot on another Docker host, copy the project and the bot's six environment settings from [compose.yaml](../compose.yaml) to that host and run `docker compose up -d --build discord-bot`. The bot uses outbound Discord connections and generates links to the public website.
 
 ### Existing Upgrade.Chat payments
 

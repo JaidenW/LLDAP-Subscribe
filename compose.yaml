@@ -10,7 +10,6 @@ services:
       - lldap-subscribe-data:/app/data
 
   discord-bot:
-    profiles: ["discord"]
     image: ${LLDAP_SUBSCRIBE_BOT_IMAGE:-lldap-subscribe-bot:local}
     build: ./bot
     restart: unless-stopped

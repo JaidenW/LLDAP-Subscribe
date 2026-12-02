@@ -9,31 +9,35 @@ Members can sign in, manage their profile and subscription, and link Discord. Ad
 
 ## Quick start
 
-Install the prebuilt image from [Docker Hub](https://hub.docker.com/r/watlingj/lldap-subscribe) — no clone or build required. You need Docker and a running **LLDAP** server. Paid signup also needs Stripe and a verified Resend sender.
+Install the website and companion Discord bot from [Docker Hub](https://hub.docker.com/r/watlingj/lldap-subscribe) — no clone or build required. You need Docker Compose, a running **LLDAP** server, and a Discord application. Paid signup also needs Stripe and a verified Resend sender.
 
-Save [compose.release.yaml](compose.release.yaml) and [.env.example](.env.example) in a new folder, then run:
+Save [compose.release.yaml](compose.release.yaml) and [.env.example](.env.example) in a new folder. Copy `.env.example` to `.env` (`Copy-Item .env.example .env` in PowerShell).
+
+Before starting, fill in `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, at least one `LEGACY_*_ROLE_ID`, and a random `LLDAP_SUBSCRIBE_BOT_SECRET` of at least 32 characters. Set `APP_URL` to your public website address. [Discord setup →](docs/setup.md#5-bring-over-a-discord-community-optional)
+
+Start **both containers**:
 
 ```sh
-cp .env.example .env
 docker compose -f compose.release.yaml up -d
 ```
 
-On PowerShell, use `Copy-Item .env.example .env`. To build from a checkout instead, use `docker compose up -d --build`.
+For website only, append `lldap-subscribe` to that command; Discord settings can stay blank. To build both containers from a checkout, use `docker compose up -d --build`.
 
 <details>
 <summary>Run directly with Docker instead</summary>
 
-Save [.env.example](.env.example) as `.env`, then run this command in the same folder (works in Bash and PowerShell):
+Save [.env.example](.env.example) as `.env`, fill in the Discord settings above, then run both commands in that folder (works in Bash and PowerShell):
 
 ```sh
-docker run -d --name lldap-subscribe --restart unless-stopped --env-file .env -p 127.0.0.1:3000:3000 -v lldap-subscribe-data:/app/data watlingj/lldap-subscribe:latest
+docker run -d --name lldap-subscribe --restart unless-stopped --env-file .env -e LLDAP_SUBSCRIBE_SETUP_PASSWORD=admin123 -p 127.0.0.1:3000:3000 -v lldap-subscribe-data:/app/data watlingj/lldap-subscribe:latest
+docker run -d --name lldap-subscribe-bot --restart unless-stopped --env-file .env watlingj/lldap-subscribe-bot:latest
 ```
 
-Retrieve the setup password with `docker exec lldap-subscribe cat /app/data/setup-password`, then follow **Configure** below. To apply `.env` changes, stop and remove the container, then rerun the command above. The named data volume is preserved.
+This command sets the initial setup password to **`admin123`**; replace it with your own before running. Open **Administration** and use that password, then follow **Configure** below. To apply `.env` changes, stop and remove the container, then rerun the command above. The named data volume is preserved.
 
 </details>
 
-Open **http://localhost:3000** on the Docker host. The port is bound to localhost; for a remote host, use `ssh -L 3000:127.0.0.1:3000 user@your-server`.
+Open the address configured in `APP_URL` (**http://localhost:3000** for local setup). The port is bound to localhost; route your public HTTPS address through a reverse proxy to port 3000. For a remote host without a proxy, use `ssh -L 3000:127.0.0.1:3000 user@your-server` for local setup.
 
 ## Configure
 
@@ -62,9 +66,9 @@ Test a full signup with Stripe test keys before switching to matching live keys 
 <img width="1026" height="1063" alt="image" src="https://github.com/user-attachments/assets/f9dfe14d-9187-4c74-8879-b3a517a67402" />
 
 
-## Optional features
+## Integrations and features
 
-- **Discord:** account linking, role sync, and `/register` for eligible legacy members. [Setup →](docs/setup.md#5-bring-over-a-discord-community-optional)
+- **Discord:** in **Administration → Discord**, enable integration, save the bot and OAuth credentials, then **Test Bot & Roles** and choose channel-access roles separate from the eligibility roles. Register `/api/discord/callback` under your public origin as the OAuth2 redirect. [Full setup →](docs/setup.md#5-bring-over-a-discord-community-optional)
 - **Member adjustments:** lifetime conversions, time credits, discounts, and Upgrade.Chat imports. [Details →](docs/setup.md#existing-upgradechat-payments)
 - **Branding:** navigation logo, banner, tagline, and favicon in **Administration → Branding**.
 
@@ -82,7 +86,7 @@ docker compose -f compose.release.yaml pull
 docker compose -f compose.release.yaml up -d
 ```
 
-For direct Docker installs, run `docker pull watlingj/lldap-subscribe:latest`, then `docker stop lldap-subscribe` and `docker rm lldap-subscribe`. Rerun the install command to recreate the container with its existing data volume.
+For direct Docker installs, pull both `watlingj/lldap-subscribe:latest` and `watlingj/lldap-subscribe-bot:latest`, stop and remove their containers, then rerun both install commands. Keep the existing website data volume.
 
 [Recovery, upgrades & troubleshooting](docs/setup.md#updates-and-backups) · [Development](docs/setup.md#run-from-source-with-nodejs) · [Release publishing](docs/releasing.md)
 

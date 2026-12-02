@@ -9,7 +9,6 @@ services:
       - lldap-subscribe-data:/app/data
 
   discord-bot:
-    profiles: ["discord"]
     image: watlingj/lldap-subscribe-bot:0.1.0
     restart: unless-stopped
     environment:
