@@ -340,7 +340,6 @@ export function UserPortal({
           {confirmingPayment ? 'Confirming your payment…' : notice}
         </p>
       )}
-      <MemberApps config={config?.memberApps} username={user.username} active={active} />
       <div className="portal-columns">
         <section className="portal-panel portal-billing">
           <div className="portal-panel-heading">
@@ -515,6 +514,7 @@ export function UserPortal({
           </div>
         </section>
       </div>
+      <MemberApps config={config?.memberApps} username={user.username} active={active} />
       <dialog
         ref={dialog}
         className="portal-dialog"

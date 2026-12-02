@@ -57,7 +57,7 @@ In **Administration → Branding → Discord & link preview**, set the embed tit
 
 ## Member apps
 
-In **Administration → Member apps**, enable Emby, Jellyfin, and Plex independently. Set Emby/Jellyfin server links, then configure the invite/support link under **Administration → Discord** for Plex invitations and the homepage Discord button. An optional Plex web link is also available. App cards include Android/iOS downloads and copyable Emby/Jellyfin setup details. Only enabled apps appear on member profiles; configure your media servers to accept the appropriate accounts separately.
+In **Administration → Member apps**, enable Emby, Jellyfin, and Plex independently. Set Emby/Jellyfin server links, then configure the invite/support link under **Administration → Discord** for Plex invitations and the homepage Discord button. An optional Plex web link is also available. App cards below Membership and Account settings include Android/iOS downloads, compact Emby/Jellyfin server and username fields with individual copy buttons, and launch buttons in the top-right corner. Only enabled apps appear on member profiles; configure your media servers to accept the appropriate accounts separately.
 
 ## Paid signup
 
