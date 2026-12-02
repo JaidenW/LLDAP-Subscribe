@@ -79,7 +79,7 @@ Test a full signup with Stripe test keys before switching to matching live keys 
 
 Back up `.env`, the `lldap-subscribe-data` volume, and LLDAP before updating. Run one web instance per volume. **`docker compose down -v` deletes the data volume.**
 
-For Compose installs:
+For Compose installs, replace `compose.release.yaml` with the file from the new release before pulling (image tags are pinned):
 
 ```sh
 docker compose -f compose.release.yaml pull

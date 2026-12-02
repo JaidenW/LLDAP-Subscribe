@@ -55,7 +55,7 @@ docker logs --tail 50 lldap-subscribe-bot
 
 Test `/register` using an account with an eligibility role. If a new link is rejected immediately, check that both containers received the same shared secret.
 
-With Compose, update both services using:
+With Compose, download the updated `compose.release.yaml` first so both pinned image versions advance, then run:
 
 ```sh
 docker compose -f compose.release.yaml pull

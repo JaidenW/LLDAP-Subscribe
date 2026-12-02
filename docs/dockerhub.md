@@ -61,6 +61,8 @@ Set `RESEND_API_KEY` and `SIGNUP_EMAIL_FROM` in `.env`. Configure Stripe keys, p
 
 Back up `.env`, the `lldap-subscribe-data` volume, and LLDAP before updating. Run one web instance per data volume.
 
+Download the updated `compose.release.yaml` for the release you want before running these commands; the file pins both image versions.
+
 ```sh
 docker compose -f compose.release.yaml pull
 docker compose -f compose.release.yaml up -d

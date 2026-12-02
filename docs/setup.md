@@ -119,7 +119,7 @@ The preview lists excluded accounts. A reviewed batch records each member's outc
 
 ## Updates and backups
 
-- **Update:** Back up the data, update your checkout, and run `docker compose up -d --build` from the same project directory.
+- **Update:** Back up the data. For published images, download the new release's `compose.release.yaml`, then run `docker compose -f compose.release.yaml pull` and `docker compose -f compose.release.yaml up -d`. The Compose file pins both image versions. For source builds, update your checkout and run `docker compose up -d --build` from the same project directory.
 - **Back up:** The `lldap-subscribe-data` volume mounted at `/app/data` holds membership records, pending signups, settings, and credentials. Keep a private backup of this volume and `.env`, and back up LLDAP separately. Run one LLDAP-Subscribe instance per data volume.
 - **Restart:** `docker compose restart lldap-subscribe` preserves member data. Members and admins will need to sign in again because sessions are held in memory. `docker compose down -v` deletes the data volume.
 
