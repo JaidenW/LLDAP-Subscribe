@@ -913,9 +913,25 @@ footer button:hover,
 
 .brand-image {width:auto;max-width:220px;max-height:44px;object-fit:contain}
 .poster-inner {min-width:0}
-.poster h1.poster-image-heading {width:min(100%,960px);max-width:100%;line-height:0}
-.poster h1 .banner-logo {display:block;width:100%;max-width:100%;height:auto;max-height:clamp(140px,24vw,300px);object-fit:contain;object-position:left center}
-@media(max-width:700px){.poster h1.poster-image-heading{margin-top:76px}.poster h1 .banner-logo{max-height:140px}}
+.poster h1.poster-image-heading {
+  width: min(68vw, 960px);
+  max-width: 100%;
+  line-height: 0;
+}
+.poster h1 .banner-logo {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  max-height: min(20vw, 300px);
+  object-fit: contain;
+  object-position: left center;
+}
+@media (max-width: 700px) {
+  .poster h1.poster-image-heading {
+    margin-top: 76px;
+  }
+}
 .branding-settings {max-width:780px;padding:24px;gap:22px}
 .branding-settings fieldset {display:grid;gap:16px;border:1px solid #37323c;border-radius:12px;padding:20px}
 .branding-settings legend {padding:0 8px}
