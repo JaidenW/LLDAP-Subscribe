@@ -99,6 +99,8 @@ test('publisher creates both image repositories and withholds the release until 
     assert.ok(!args.includes('publisher-fixture'));
     if (command === 'gh' && args[0] === 'api')
       return { code: 1, output: 'HTTP/2.0 404 Not Found' };
+    if (command === 'gh' && args[0] === 'release' && args[1] === 'view')
+      return { code: 1, output: '' };
     if (command === 'gh' && args[0] === 'repo' && args[1] === 'clone')
       await mkdir(args[3]);
     if (command === 'git' && args[0] === 'diff') return { code: 1, output: '' };
@@ -141,14 +143,162 @@ test('publisher creates both image repositories and withholds the release until 
     (c) => c.command === 'docker' && c.args[0] === 'exec',
   );
   const releaseIndex = commands.findIndex(
-    (c) => c.command === 'gh' && c.args[0] === 'release',
+    (c) => c.command === 'gh' && c.args[0] === 'release' && c.args[1] === 'create',
   );
   assert.ok(
     smokeIndex >= 0 && smokeIndex < pushIndex && pushIndex < releaseIndex,
   );
+  // GitHub main is committed and pushed before any image is published, and
+  // the tag is pushed only after the images, before the release.
+  const gitPushIndex = commands.findIndex(
+    (c) => c.command === 'git' && c.args[0] === 'push' && c.args.includes('main'),
+  );
+  const tagIndex = commands.findIndex(
+    (c) => c.command === 'git' && c.args[0] === 'tag',
+  );
+  assert.ok(gitPushIndex >= 0 && gitPushIndex < pushIndex);
+  assert.ok(pushIndex < tagIndex && tagIndex < releaseIndex);
   const images = commands.filter(
     (c) => c.command === 'docker' && c.args.includes('--push'),
   );
   assert.equal(images.length, 2);
   assert.ok(images.every((c) => c.args.includes('linux/amd64,linux/arm64')));
+});
+
+async function publishFixture(t, execute, extra = {}) {
+  const { publishRelease } = await import('../scripts/release-publish.mjs');
+  const work = await mkdtemp(path.join(tmpdir(), 'lldap-publish-test-'));
+  t.after(() => rm(work, { recursive: true, force: true }));
+  const source = path.join(work, 'source');
+  await mkdir(source);
+  await writeFile(path.join(source, 'README.md'), 'Public source');
+  const previous = process.env.DOCKERHUB_TOKEN;
+  process.env.DOCKERHUB_TOKEN = 'publisher-fixture';
+  t.after(() => {
+    if (previous === undefined) delete process.env.DOCKERHUB_TOKEN;
+    else process.env.DOCKERHUB_TOKEN = previous;
+  });
+  const request = async (url, options = {}) => {
+    if (url.endsWith('/auth/token'))
+      return Response.json({ access_token: 'short-lived-fixture' });
+    if (options.method === 'POST') return Response.json({}, { status: 201 });
+    return Response.json({});
+  };
+  return publishRelease(
+    {
+      github: 'JaidenW/LLDAP-Subscribe',
+      docker: 'watlingj/lldap-subscribe',
+      version: '0.2.0',
+      platforms: 'linux/amd64,linux/arm64',
+      work,
+      source,
+      archive: 'fixture.tar.gz',
+      scan: () => {},
+      ...extra,
+    },
+    { run: execute, fetch: request, log: () => {} },
+  );
+}
+
+test('publisher is idempotent when the tag and release already exist', async (t) => {
+  const commands = [];
+  const result = await publishFixture(t, async (command, args) => {
+    commands.push({ command, args });
+    if (command === 'git' && args[0] === 'ls-remote')
+      return { code: 0, output: 'abc123\trefs/tags/v0.2.0' };
+    return { code: 0, output: '' };
+  });
+  assert.equal(result.alreadyPublished, true);
+  assert.ok(!commands.some((c) => c.command === 'docker'));
+  assert.ok(
+    !commands.some((c) => c.command === 'gh' && c.args[0] === 'release' && c.args[1] === 'create'),
+  );
+});
+
+test('publisher resumes when the tag exists but the release is missing', async (t) => {
+  const commands = [];
+  await publishFixture(t, async (command, args) => {
+    commands.push({ command, args });
+    if (command === 'gh' && args[0] === 'release' && args[1] === 'view')
+      return { code: 1, output: '' };
+    if (command === 'git' && args[0] === 'ls-remote')
+      return { code: 0, output: 'abc123\trefs/tags/v0.2.0' };
+    if (command === 'git' && args[0] === 'rev-parse')
+      return { code: 0, output: 'abc123' };
+    if (command === 'gh' && args[0] === 'repo' && args[1] === 'clone')
+      await mkdir(args[3]);
+    return { code: 0, output: '' };
+  });
+  assert.ok(
+    commands.some((c) => c.command === 'docker' && c.args.includes('--push')),
+  );
+  assert.ok(
+    commands.some(
+      (c) => c.command === 'gh' && c.args[0] === 'release' && c.args[1] === 'create',
+    ),
+  );
+  assert.ok(!commands.some((c) => c.command === 'git' && c.args[0] === 'tag'));
+  assert.ok(
+    !commands.some(
+      (c) => c.command === 'git' && c.args[0] === 'push' && c.args.includes('main'),
+    ),
+  );
+});
+
+test('publisher commits the working tree and refuses stray untracked files', async (t) => {
+  const project = await mkdtemp(path.join(tmpdir(), 'lldap-project-test-'));
+  t.after(() => rm(project, { recursive: true, force: true }));
+  await writeFile(
+    path.join(project, 'package.json'),
+    JSON.stringify({ version: '0.2.0' }),
+  );
+  await writeFile(
+    path.join(project, 'package-lock.json'),
+    JSON.stringify({ version: '0.2.0', packages: { '': { version: '0.2.0' } } }),
+  );
+  await writeFile(path.join(project, 'compose.yaml'), 'services: {}\n');
+  await writeFile(path.join(project, 'server.ts'), 'export {};\n');
+  const commands = [];
+  let status = ' M server.ts\0?? src/new.ts\0';
+  const execute = async (command, args) => {
+    commands.push({ command, args });
+    if (command === 'gh' && args[0] === 'release' && args[1] === 'view')
+      return { code: 1, output: '' };
+    if (command === 'git' && args[0] === 'rev-parse') {
+      if (args.includes('--is-inside-work-tree'))
+        return { code: 0, output: 'true' };
+      if (args.includes('--abbrev-ref')) return { code: 0, output: 'main' };
+      return { code: 0, output: 'abc123' };
+    }
+    if (command === 'git' && args[0] === 'remote')
+      return {
+        code: 0,
+        output: 'https://github.com/JaidenW/LLDAP-Subscribe.git',
+      };
+    if (command === 'git' && args[0] === 'status')
+      return { code: 0, output: status };
+    if (command === 'git' && args[0] === 'diff' && args.includes('--name-only'))
+      return { code: 0, output: 'server.ts\0' };
+    if (command === 'git' && args[0] === 'diff') return { code: 1, output: '' };
+    return { code: 0, output: '' };
+  };
+  await publishFixture(t, execute, { project });
+  const addIndex = commands.findIndex(
+    (c) => c.command === 'git' && c.args[0] === 'add' && c.args.includes('-A'),
+  );
+  const pushIndex = commands.findIndex(
+    (c) => c.command === 'git' && c.args[0] === 'push' && c.args.includes('main'),
+  );
+  const dockerIndex = commands.findIndex(
+    (c) => c.command === 'docker' && c.args.includes('--push'),
+  );
+  assert.ok(addIndex >= 0 && addIndex < pushIndex && pushIndex < dockerIndex);
+  assert.ok(
+    commands.some((c) => c.command === 'git' && c.args.includes('commit')),
+  );
+  status = '?? stray-local-file.txt\0';
+  await assert.rejects(
+    publishFixture(t, execute, { project }),
+    /outside the release allowlist: stray-local-file\.txt/,
+  );
 });

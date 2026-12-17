@@ -70,7 +70,7 @@ async function main() {
         'node scripts/release.mjs [--version ' + options.version + '] [--github JaidenW/LLDAP-Subscribe] [--docker watlingj/lldap-subscribe] [--platforms linux/amd64,linux/arm64] [--publish]',
       );
       console.log(
-        'Without --publish, prepares and checks a local release. --publish creates public repositories and uploads source and images.',
+        'Without --publish, prepares and checks a local release. --publish commits and pushes GitHub main, publishes Docker images, then tags and creates the GitHub release. Rerunning the same version resumes any unfinished stage.',
       );
       return;
     }
@@ -177,10 +177,10 @@ async function main() {
   );
   if (publish) {
     const { publishRelease } = await import('./release-publish.mjs');
-    await publishRelease({ ...options, work, source, archive, scan });
+    await publishRelease({ ...options, work, source, archive, scan, project });
   } else
     console.log(
-      'Local preparation complete. Use --publish to create repositories and upload.',
+      'Local preparation complete. Use --publish to commit and push GitHub, publish images, and create the release.',
     );
 }
 
