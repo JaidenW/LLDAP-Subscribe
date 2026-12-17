@@ -173,12 +173,17 @@ async function publishFixture(t, execute, extra = {}) {
   await mkdir(source);
   await writeFile(path.join(source, 'README.md'), 'Public source');
   const previous = process.env.DOCKERHUB_TOKEN;
-  process.env.DOCKERHUB_TOKEN = 'publisher-fixture';
+  if (extra.envToken === false) delete process.env.DOCKERHUB_TOKEN;
+  else process.env.DOCKERHUB_TOKEN = 'publisher-fixture';
   t.after(() => {
     if (previous === undefined) delete process.env.DOCKERHUB_TOKEN;
     else process.env.DOCKERHUB_TOKEN = previous;
   });
+  const dockerConfigPath = path.join(work, 'docker-config.json');
+  if (extra.dockerConfig !== undefined)
+    await writeFile(dockerConfigPath, JSON.stringify(extra.dockerConfig));
   const request = async (url, options = {}) => {
+    extra.requests?.push({ url, options });
     if (url.endsWith('/auth/token'))
       return Response.json({ access_token: 'short-lived-fixture' });
     if (options.method === 'POST') return Response.json({}, { status: 201 });
@@ -196,7 +201,7 @@ async function publishFixture(t, execute, extra = {}) {
       scan: () => {},
       ...extra,
     },
-    { run: execute, fetch: request, log: () => {} },
+    { run: execute, fetch: request, log: () => {}, dockerConfigPath },
   );
 }
 
@@ -301,4 +306,78 @@ test('publisher commits the working tree and refuses stray untracked files', asy
     publishFixture(t, execute, { project }),
     /outside the release allowlist: stray-local-file\.txt/,
   );
+});
+
+test('publisher reuses the saved docker login instead of a token prompt', async (t) => {
+  const commands = [], requests = [];
+  await publishFixture(
+    t,
+    async (command, args, options = {}) => {
+      commands.push({ command, args, options });
+      if (command === 'docker-credential-desktop') {
+        assert.deepEqual(args, ['get']);
+        assert.equal(options.input, 'https://index.docker.io/v1/');
+        return {
+          code: 0,
+          output: JSON.stringify({
+            Username: 'watlingj',
+            Secret: 'saved-login-fixture',
+          }),
+        };
+      }
+      if (command === 'gh' && args[0] === 'release' && args[1] === 'view')
+        return { code: 1, output: '' };
+      if (command === 'gh' && args[0] === 'repo' && args[1] === 'clone')
+        await mkdir(args[3]);
+      if (command === 'git' && args[0] === 'diff')
+        return { code: 1, output: '' };
+      return { code: 0, output: '' };
+    },
+    { envToken: false, dockerConfig: { credsStore: 'desktop' }, requests },
+  );
+  const auth = requests.find((r) => r.url.endsWith('/auth/token'));
+  assert.equal(JSON.parse(auth.options.body).secret, 'saved-login-fixture');
+  // Already logged in: no docker login, and the secret is in no argument.
+  assert.ok(
+    !commands.some((c) => c.command === 'docker' && c.args[0] === 'login'),
+  );
+  assert.ok(
+    commands.every((c) => !c.args.includes('saved-login-fixture')),
+  );
+  assert.ok(
+    commands.some((c) => c.command === 'docker' && c.args.includes('--push')),
+  );
+});
+
+test('publisher without a saved login or token explains one-time setup', async (t) => {
+  await assert.rejects(
+    publishFixture(
+      t,
+      async (command, args) => {
+        if (command === 'gh' && args[0] === 'release' && args[1] === 'view')
+          return { code: 1, output: '' };
+        if (command === 'gh' && args[0] === 'repo' && args[1] === 'clone')
+          await mkdir(args[3]);
+        return { code: 0, output: '' };
+      },
+      { envToken: false, dockerConfig: {} },
+    ),
+    /docker login -u watlingj/,
+  );
+});
+
+test('already-published version needs no Docker Hub token at all', async (t) => {
+  const commands = [];
+  const result = await publishFixture(
+    t,
+    async (command, args) => {
+      commands.push({ command, args });
+      if (command === 'git' && args[0] === 'ls-remote')
+        return { code: 0, output: 'abc123\trefs/tags/v0.2.0' };
+      return { code: 0, output: '' };
+    },
+    { envToken: false, dockerConfig: {} },
+  );
+  assert.equal(result.alreadyPublished, true);
+  assert.ok(!commands.some((c) => c.command === 'docker'));
 });

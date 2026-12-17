@@ -7,6 +7,7 @@ import {
   rm,
 } from 'node:fs/promises';
 import path from 'node:path';
+import { homedir } from 'node:os';
 import { randomBytes } from 'node:crypto';
 import {
   filesIn,
@@ -26,6 +27,55 @@ import { run } from './release.mjs';
 // an existing tag + release short-circuits, an existing tag without a
 // release resumes at the image stage, and image pushes simply overwrite
 // the same version tag. GitHub therefore never lags Docker Hub again.
+
+// One-time setup: `docker login -u <user>` with a no-expiry Docker Hub
+// personal access token stores it in the OS credential store (Docker
+// Desktop on Windows). Read it back through the configured credential
+// helper so publishing never prompts again. The secret stays in memory:
+// it is never logged, written to disk, or put in the environment.
+const DOCKER_HUB_REGISTRY = 'https://index.docker.io/v1/';
+export async function storedDockerHubCredential(execute, username, configPath) {
+  const file =
+    configPath ||
+    path.join(process.env.DOCKER_CONFIG || path.join(homedir(), '.docker'), 'config.json');
+  let config;
+  try {
+    config = JSON.parse(await readFile(file, 'utf8'));
+  } catch {
+    return null;
+  }
+  const helpers = config.credHelpers || {};
+  const helper =
+    helpers[DOCKER_HUB_REGISTRY] ||
+    helpers['index.docker.io/v1'] ||
+    helpers['registry-1.docker.io'] ||
+    config.credsStore;
+  if (helper && /^[a-zA-Z0-9._-]+$/.test(helper)) {
+    const result = await execute('docker-credential-' + helper, ['get'], {
+      input: DOCKER_HUB_REGISTRY,
+      capture: true,
+      allowFailure: true,
+    });
+    if (result.code === 0) {
+      try {
+        const credential = JSON.parse(result.output);
+        if (credential.Username === username && credential.Secret)
+          return credential.Secret;
+      } catch {}
+    }
+    return null;
+  }
+  // No credential helper: Docker may have stored a base64 auth entry.
+  const auth = (config.auths || {})[DOCKER_HUB_REGISTRY]?.auth;
+  if (auth) {
+    const decoded = Buffer.from(auth, 'base64').toString('utf8');
+    const split = decoded.indexOf(':');
+    if (split > 0 && decoded.slice(0, split) === username)
+      return decoded.slice(split + 1);
+  }
+  return null;
+}
+
 export async function publishRelease(
   { github, docker, version, platforms, work, source, archive, scan, project },
   dependencies = {},
@@ -121,11 +171,29 @@ export async function publishRelease(
   await execute('docker', ['info'], { capture: true });
   await execute('docker', ['buildx', 'version'], { capture: true });
   const username = process.env.DOCKERHUB_USERNAME || docker.split('/')[0];
-  const password = process.env.DOCKERHUB_TOKEN;
+  // DOCKERHUB_TOKEN (CI / one-off override) wins; otherwise reuse the
+  // saved `docker login` credential so no token prompt is needed.
+  let password = process.env.DOCKERHUB_TOKEN;
+  const fromEnvironment = Boolean(password);
+  if (!password)
+    password = await storedDockerHubCredential(
+      execute,
+      username,
+      dependencies.dockerConfigPath,
+    );
   if (!password)
     throw Error(
-      'Set DOCKERHUB_TOKEN in this terminal. It is passed through docker login --password-stdin.',
+      'No saved Docker Hub login for ' +
+        username +
+        '. One-time setup: create a Docker Hub personal access token ' +
+        '(Read & Write, no expiration) at hub.docker.com, then run ' +
+        '`docker login -u ' +
+        username +
+        '` once and paste it there. Publishing reuses that saved login ' +
+        'afterwards. Or set DOCKERHUB_TOKEN in this terminal.',
     );
+  if (!fromEnvironment)
+    log('Using saved Docker Hub login for ' + username + ' (no token prompt).');
   async function hub(endpoint, options = {}) {
     return request('https://hub.docker.com/v2/' + endpoint, {
       ...options,
@@ -149,11 +217,14 @@ export async function publishRelease(
     Authorization: 'Bearer ' + token,
     'Content-Type': 'application/json',
   };
-  await execute(
-    'docker',
-    ['login', '--username', username, '--password-stdin'],
-    { input: password + '\n', capture: true },
-  );
+  // A saved login is already in the credential store; only an
+  // environment token needs an explicit docker login.
+  if (fromEnvironment)
+    await execute(
+      'docker',
+      ['login', '--username', username, '--password-stdin'],
+      { input: password + '\n', capture: true },
+    );
   const smoke = 'lldap-subscribe-smoke-' + randomBytes(6).toString('hex');
   await execute('docker', [
     'buildx',
