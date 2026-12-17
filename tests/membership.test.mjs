@@ -37,6 +37,10 @@ test('paid signup, recovery, profile and credential changes', async (t) => {
     webhooks: stripe.webhooks,
     customers: {
       create: async (args) => ({ id: 'cus_fixture', email: args.email }),
+      list: async function* () {},
+    },
+    subscriptions: {
+      list: async function* () {},
     },
     checkout: {
       sessions: {
@@ -127,7 +131,12 @@ test('paid signup, recovery, profile and credential changes', async (t) => {
     return {
       status: response.status,
       body: await response.json(),
-      cookie: response.headers.getSetCookie()[0]?.split(';')[0],
+      // Sessions/checkout clear the legacy cookie before setting the
+      // generic one; take the first cookie with a value, not the clear.
+      cookie: response.headers
+        .getSetCookie()
+        .map((value) => value.split(';')[0])
+        .find((value) => value.slice(value.indexOf('=') + 1)),
     };
   }
   const email = 'member@example.test',

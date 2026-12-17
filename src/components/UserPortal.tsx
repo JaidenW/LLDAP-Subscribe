@@ -264,6 +264,24 @@ export function UserPortal({
       setBusy(false);
     }
   }
+  const trialActive = Boolean(
+    user.trialClaimedAt &&
+      user.trialEndsAt &&
+      Date.parse(user.trialEndsAt) > Date.now(),
+  );
+  const trialEligible =
+    user.subscriptionStatus === 'inactive' &&
+    !user.trialClaimedAt &&
+    !user.subscribedAt &&
+    !user.stripeCustomerId &&
+    !user.stripeSubscriptionId &&
+    !user.lastPaymentAt &&
+    !user.upgradeOrder &&
+    !user.migrationEnd &&
+    !user.creditUntil &&
+    !user.managedAccess &&
+    !user.legacyDiscordId &&
+    !user.inLdapGroup;
   const plan =
     user.subscriptionStatus === 'lifetime'
       ? 'Lifetime'
@@ -395,6 +413,27 @@ export function UserPortal({
                 Review monthly checkout
               </button>
             </div>
+          ) : trialActive ? (
+            <div className="portal-plans">
+              <h3>Free trial active</h3>
+              <p>
+                Your free trial runs through{' '}
+                {new Date(user.trialEndsAt!).toLocaleString()}.
+                {user.stripeSubscriptionId
+                  ? ' Your card will be charged when the trial ends unless you cancel before then.'
+                  : ' Subscribe after it ends to keep access.'}
+              </p>
+              {user.stripeSubscriptionId && (
+                <button
+                  type="button"
+                  className="portal-secondary"
+                  disabled={busy}
+                  onClick={() => open('cancel')}
+                >
+                  Cancel before first charge
+                </button>
+              )}
+            </div>
           ) : active || canCancel ? (
             <>
               <div className="portal-plan">
@@ -464,6 +503,9 @@ export function UserPortal({
                 config={config}
                 selected={selected}
                 onSelect={onSelect}
+                showTrialNote={
+                  trialEligible && config?.freeTrialEnabled !== false
+                }
               />
               <ContinueButton
                 disabled={

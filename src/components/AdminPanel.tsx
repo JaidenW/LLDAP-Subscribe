@@ -2,9 +2,11 @@ import './member-apps.css';
 import { normalizeMemberApps } from '../memberApps';
 import {BrandingSettings} from './BrandingSettings';
 import { MemberAppsSettings } from './MemberAppsSettings';
+import { LibraryScanToast, notifyLibraryScanStarted } from './LibraryScanToast';
 import { MemberAdjustments } from './MemberAdjustments';
 import { AdminAccess } from './AdminAccess';
 import { MemberTable } from './MemberTable';
+import { IntegrationBrandIcon } from './IntegrationBrandIcon';
 import { MemberEditor } from './MemberEditor';
 import React, { useState, useEffect } from 'react';
 import {
@@ -49,9 +51,10 @@ import { UserAccount, SystemSettings, AuditLog, AdminStats, DiscordRole } from '
 interface AdminPanelProps {
   onRefreshData: () => Promise<void>;
   stats: AdminStats | null;
+  branding?: import('../branding').Branding;
 }
 
-export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats }) => {
+export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats, branding }) => {
   const [authenticated, setAuthenticated] = useState<boolean>(() => {
     return sessionStorage.getItem('admin_auth') === 'true';
   });
@@ -86,6 +89,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats }) 
 
   // LLDAP Test & Import state
   const [showLldapPassword, setShowLldapPassword] = useState(false);
+  const [recoveryPassword, setRecoveryPassword] = useState('');
+  const [recoveryConfirm, setRecoveryConfirm] = useState('');
+  const [showRecoveryPassword, setShowRecoveryPassword] = useState(false);
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
+  const [copiedRecoverCommand, setCopiedRecoverCommand] = useState(false);
   const [lldapTestResult, setLldapTestResult] = useState<{
     connected: boolean;
     protocol?: 'ldap' | 'http';
@@ -123,6 +132,37 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats }) 
   const [bulkResult, setBulkResult] = useState<{ successCount: number; failedCount: number; details: string } | null>(null);
 
   const webhookUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/api/stripe/webhook`;
+
+  const saveRecoveryPassword = async () => {
+    setRecoveryError(null);
+    if (recoveryPassword.length < 8 || recoveryPassword.length > 256) {
+      setRecoveryError('Use a recovery password between 8 and 256 characters.');
+      return;
+    }
+    if (recoveryPassword !== recoveryConfirm) {
+      setRecoveryError('Recovery passwords do not match.');
+      return;
+    }
+    setRecoveryBusy(true);
+    try {
+      const res = await fetch('/api/admin/recovery-password', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ password: recoveryPassword, confirmPassword: recoveryConfirm }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not update the recovery password.');
+      if (data.settings) setSettings(data.settings);
+      setRecoveryPassword('');
+      setRecoveryConfirm('');
+      setSaveSuccessMsg('Recovery password updated. The previous setup/recovery credential no longer works.');
+      setTimeout(() => setSaveSuccessMsg(null), 5000);
+    } catch (err) {
+      setRecoveryError(err instanceof Error ? err.message : 'Could not update the recovery password.');
+    } finally {
+      setRecoveryBusy(false);
+    }
+  };
 
   // Fetch Users
   const fetchUsers = async () => {
@@ -466,7 +506,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats }) 
     try {
       const res = await fetch('/api/admin/sync-now', { method: 'POST' });
       const data = await res.json();
-      alert(`Sync completed: Processed ${data.checked} accounts, demoted ${data.demoted} expired subscriptions.`);
+      if (data.libraryStats?.started || data.libraryStats?.alreadyRunning) notifyLibraryScanStarted();
+      const library = data.libraryStats?.alreadyRunning ? ' A library stats scan is already running in the background.' : data.libraryStats?.started ? ' Library stats scan started in the background.' : '';
+      alert(`Sync completed: Processed ${data.checked} accounts, demoted ${data.demoted} expired subscriptions.${library}`);
       await fetchUsers();
       await onRefreshData();
       await fetchLogs();
@@ -483,10 +525,46 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats }) 
     setTimeout(() => setCopiedWebhook(false), 2000);
   };
 
+  const recoverCommand = 'docker compose exec [your-container-name] node server/recover.mjs';
+  const copyRecoverCommand = () => {
+    navigator.clipboard.writeText(recoverCommand);
+    setCopiedRecoverCommand(true);
+    setTimeout(() => setCopiedRecoverCommand(false), 2000);
+  };
+
   const latestPromotions = new Map<string, string>();
   for (const log of logs) {
     if (log.action === 'PROMOTION' && log.success && !latestPromotions.has(log.username)) latestPromotions.set(log.username, log.timestamp);
   }
+  // Overview derivations (existing data only)
+  const overviewCounts = {
+    active: users.filter((u) => u.subscriptionStatus === 'active').length,
+    lifetime: users.filter((u) => u.subscriptionStatus === 'lifetime').length,
+    inactive: users.filter((u) => u.subscriptionStatus === 'inactive').length,
+    pastDue: users.filter((u) => u.subscriptionStatus === 'past_due').length,
+  };
+  const overviewPct = (n: number) => users.length ? Math.round((n / users.length) * 100) : 0;
+  // Plan breakdown: paying recurring members per plan (trial excluded,
+  // shown with the secondary states), with monthly-equivalent revenue.
+  const inTrial = (u: UserAccount) => !!u.trialEndsAt && new Date(u.trialEndsAt).getTime() > Date.now();
+  const planMix = ([
+    ['monthly', 'Monthly', 1, settings?.stripe.monthlyPrice ?? 0],
+    ['quarterly', 'Quarterly', 3, settings?.stripe.quarterlyPrice ?? 0],
+    ['annual', 'Annual', 12, settings?.stripe.annualPrice ?? 0],
+  ] as const).map(([plan, label, months, price]) => {
+    const count = users.filter((u) => u.subscriptionStatus === 'active' && u.subscriptionPlan === plan && !inTrial(u)).length;
+    return { plan, label, count, monthlyRevenue: (count * price) / months };
+  });
+  const planMembers = planMix.reduce((sum, entry) => sum + entry.count, 0);
+  const planRevenue = planMix.reduce((sum, entry) => sum + entry.monthlyRevenue, 0);
+  const sharePct = (part: number, total: number) => total ? Math.round((part / total) * 100) : 0;
+  const overviewSecondary = [
+    ['Trial', users.filter((u) => u.subscriptionStatus === 'active' && inTrial(u)).length, 'mix-trial'],
+    ['Lifetime', overviewCounts.lifetime, 'mix-lifetime'],
+    ['Past due', overviewCounts.pastDue, 'mix-pastdue'],
+    ['Inactive', overviewCounts.inactive, 'mix-inactive'],
+  ] as const;
+
   // Filtered users
   const filteredUsers = users.filter((u) => {
     const term = userSearch.trim().toLowerCase();
@@ -509,13 +587,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats }) 
   // ==========================================
   // VIEW: LOCKED / PASSCODE PROMPT
   // ==========================================
-  if (!authenticated) return <AdminAccess onSuccess={() => {setAuthenticated(true);sessionStorage.setItem('admin_auth','true');}} />;
+  if (!authenticated) return <AdminAccess branding={branding} onSuccess={() => {setAuthenticated(true);sessionStorage.setItem('admin_auth','true');}} />;
   
   // ==========================================
   // VIEW: UNLOCKED ADMIN PANEL
   // ==========================================
   return (
     <div className="admin-layout">
+      <LibraryScanToast />
       {/* Save Success Banner */}
       {saveSuccessMsg && (
         <div className="p-3.5 rounded-xl bg-emerald-950/80 border border-emerald-500/50 text-emerald-200 text-xs flex items-center gap-2 shadow-lg animate-fade-in">
@@ -574,13 +653,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats }) 
           TAB 1: OVERVIEW DASHBOARD
       ========================================== */}
       {adminTab === 'branding' && settings && <BrandingSettings initial={settings.branding} onSaved={async()=>{await fetchSettings();await onRefreshData();}}/>}
-      {adminTab === 'apps' && settings && <MemberAppsSettings initial={settings.memberApps} onSaved={async () => { await fetchSettings(); await onRefreshData(); }} />}
+      {adminTab === 'apps' && settings && <MemberAppsSettings initial={settings.memberApps} library={settings.memberAppLibrary} onSaved={async () => { await fetchSettings(); await onRefreshData(); }} />}
       {adminTab === 'overview' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="overview space-y-6">
+          <div className="overview-stats">
             <div className="p-4 rounded-xl border border-neutral-800 bg-neutral-900/70">
               <div className="text-neutral-400 text-xs flex items-center justify-between mb-1">
-                <span>Total Directory Accounts</span>
+                <span>Directory Accounts</span>
                 <Users className="w-4 h-4 text-neutral-500" />
               </div>
               <div className="text-2xl font-bold font-mono text-neutral-100">{users.length}</div>
@@ -595,7 +674,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats }) 
               <div className="text-2xl font-bold font-mono text-emerald-400">
                 {users.filter((u) => u.subscriptionStatus === 'active').length}
               </div>
-              <div className="text-[11px] text-neutral-500 mt-1">Active subscriptions</div>
+              <div className="text-[11px] text-neutral-500 mt-1">Active subscriptions · {overviewPct(overviewCounts.active)}% of accounts</div>
             </div>
 
             <div className="p-4 rounded-xl border border-neutral-800 bg-neutral-900/70">
@@ -606,7 +685,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats }) 
               <div className="text-2xl font-bold font-mono text-amber-400">
                 {users.filter((u) => u.subscriptionStatus === 'lifetime').length}
               </div>
-              <div className="text-[11px] text-neutral-500 mt-1">Permanent Directory Access</div>
+              <div className="text-[11px] text-neutral-500 mt-1">Permanent access · {overviewPct(overviewCounts.lifetime)}% of accounts</div>
             </div>
 
             <div className="p-4 rounded-xl border border-neutral-800 bg-neutral-900/70">
@@ -621,65 +700,89 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats }) 
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-4 rounded-xl border border-neutral-800 bg-neutral-900/70 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-neutral-300">
-                  LLDAP Integration
-                </span>
-                <span
-                  className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
-                    stats?.lldapStatus?.connected
-                      ? 'bg-emerald-950 text-emerald-400 border border-emerald-800/40'
-                      : 'bg-amber-950 text-amber-400 border border-amber-800/40'
-                  }`}
-                >
-                  {stats?.lldapStatus?.connected ? 'GraphQL Connected' : 'Setup Required'}
+          <section className="overview-mix" aria-label="Membership mix">
+            <div className="overview-section-head"><h4>Membership mix</h4><span className="overview-mix-meta"><span>{users.length} accounts</span><span className={`overview-health ${stats?.lldapStatus?.connected ? 'is-ok' : 'is-warn'}`}><i />{stats?.lldapStatus?.connected ? 'Directory connected' : 'Directory needs setup'}</span></span></div>
+            {users.length ? (<>
+              <div className="overview-mix-bar" role="img" aria-label={planMix.map((entry) => `${entry.label} ${entry.count} members, ${sharePct(entry.count, planMembers)}%`).join(', ')}>
+                {planMix.map((entry) => (
+                  <i key={entry.plan} className={`mix-plan-${entry.plan}`} style={{ width: `${sharePct(entry.count, planMembers)}%` }} />
+                ))}
+              </div>
+              <ul className="overview-plan-grid">
+                {planMix.map((entry) => (
+                  <li key={entry.plan} className="overview-plan-card">
+                    <span className="overview-plan-name"><i className={`mix-plan-${entry.plan}`} />{entry.label}</span>
+                    <strong>{entry.count}</strong>
+                    <span className="overview-plan-meta">{sharePct(entry.count, planMembers)}% of paying members</span>
+                    <span className="overview-plan-revenue">${entry.monthlyRevenue.toFixed(2)}/mo · {sharePct(entry.monthlyRevenue, planRevenue)}% of revenue</span>
+                    <span className="overview-plan-track"><i className={`mix-plan-${entry.plan}`} style={{ width: `${sharePct(entry.monthlyRevenue, planRevenue)}%` }} /></span>
+                  </li>
+                ))}
+              </ul>
+              <ul className="overview-mix-secondary" aria-label="Other membership states">
+                {overviewSecondary.map(([label, count, className]) => (
+                  <li key={label}><i className={className} />{label} <strong>{count}</strong><span>{overviewPct(count)}%</span></li>
+                ))}
+              </ul>
+            </>) : <p className="overview-empty">Nothing to chart yet. Once accounts are imported, their membership mix will show here.</p>}
+          </section>
+
+          <section aria-label="Integrations">
+          <div className="overview-integrations">
+            <div className="overview-integration-card is-lldap">
+              <div className="overview-card-head">
+                <span className="overview-brand-chip"><IntegrationBrandIcon id="lldap" /></span>
+                <span className="overview-card-title">LLDAP</span>
+                <span className={`overview-status ${stats?.lldapStatus?.connected ? 'is-ok' : 'is-warn'}`} title={stats?.lldapStatus?.connected ? 'GraphQL Connected' : 'Setup Required'}>
+                  <i />{stats?.lldapStatus?.connected ? 'Connected' : 'Setup Needed'}
                 </span>
               </div>
-              <p className="text-xs text-neutral-400">
-                URL: <code className="text-indigo-400 font-mono">{settings?.lldap.serverUrl}</code>
-              </p>
-              <button
-                type="button"
-                onClick={() => setAdminTab('lldap')}
-                className="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1 pt-1"
-              >
-                <span>Configure LLDAP & Import Users</span>
-                <ExternalLink className="w-3 h-3" />
-              </button>
+              <p className="overview-integration-detail"><code>{settings?.lldap.serverUrl}</code></p>
+              <div className="overview-integration-foot">
+                <button type="button" onClick={() => setAdminTab('lldap')} className="overview-configure">
+                  <span>Configure</span><ExternalLink className="w-3 h-3" />
+                </button>
+              </div>
             </div>
 
-            <div className="p-4 rounded-xl border border-neutral-800 bg-neutral-900/70 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-neutral-300">
-                  Stripe Payment Gateway
-                </span>
-                <span
-                  className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
-                    settings?.stripe.directMode
-                      ? 'bg-blue-950 text-blue-400 border border-blue-800/40'
-                      : settings?.stripeStatus?.hasSecretKey
-                      ? 'bg-emerald-950 text-emerald-400 border border-emerald-800/40'
-                      : 'bg-neutral-800 text-neutral-400'
-                  }`}
-                >
-                  {!settings ? 'Loading…' : settings.stripe.directMode ? 'Direct Mode Active' : settings.stripeStatus?.hasSecretKey ? 'Stripe Configured' : 'Needs Secret Key'}
+            <div className="overview-integration-card is-stripe">
+              <div className="overview-card-head">
+                <span className="overview-brand-chip"><IntegrationBrandIcon id="stripe" /></span>
+                <span className="overview-card-title">Stripe</span>
+                <span className={`overview-status ${!settings ? 'is-neutral' : settings.stripe.directMode ? 'is-info' : settings.stripeStatus?.hasSecretKey ? 'is-ok' : 'is-warn'}`} title={!settings ? 'Loading…' : settings.stripe.directMode ? 'Direct Mode Active' : settings.stripeStatus?.hasSecretKey ? 'Stripe Configured' : 'Secret Key Needed'}>
+                  <i />{!settings ? 'Loading…' : settings.stripe.directMode ? 'Direct Mode' : settings.stripeStatus?.hasSecretKey ? 'Configured' : 'Key Needed'}
                 </span>
               </div>
-              <p className="text-xs text-neutral-400">
-                Monthly {settings?.stripe.monthlyPrice} · Quarterly {settings?.stripe.quarterlyPrice} · Annual {settings?.stripe.annualPrice} {settings?.stripe.currency}
+              <p className="overview-integration-detail">
+                ${settings?.stripe.monthlyPrice} monthly · ${settings?.stripe.quarterlyPrice} quarterly · ${settings?.stripe.annualPrice} annual {settings?.stripe.currency}
               </p>
-              <button
-                type="button"
-                onClick={() => setAdminTab('stripe')}
-                className="text-xs text-emerald-400 hover:text-emerald-300 flex items-center gap-1 pt-1"
-              >
-                <span>Configure Stripe API & Webhooks</span>
-                <ExternalLink className="w-3 h-3" />
-              </button>
+              <div className="overview-integration-foot">
+                <button type="button" onClick={() => setAdminTab('stripe')} className="overview-configure">
+                  <span>Configure</span><ExternalLink className="w-3 h-3" />
+                </button>
+                <span className={`overview-chip ${settings?.stripe.freeTrialEnabled !== false ? 'is-on' : ''}`}>{settings?.stripe.freeTrialEnabled !== false ? '2-day trial on' : 'Free trial off'}</span>
+              </div>
+            </div>
+
+            <div className="overview-integration-card is-discord">
+              <div className="overview-card-head">
+                <span className="overview-brand-chip"><IntegrationBrandIcon id="discord" /></span>
+                <span className="overview-card-title">Discord</span>
+                <span className={`overview-status ${stats?.discordStatus?.connected ? 'is-ok' : 'is-warn'}`}>
+                  <i />{stats?.discordStatus?.connected ? 'Connected' : 'Not Connected'}
+                </span>
+              </div>
+              <p className="overview-integration-detail">
+                {stats?.discordStatus?.botName ? `@${stats.discordStatus.botName}` : 'No bot verified yet'} · {stats?.discordLinkedCount || 0} linked {stats?.discordLinkedCount === 1 ? 'account' : 'accounts'}
+              </p>
+              <div className="overview-integration-foot">
+                <button type="button" onClick={() => setAdminTab('discord')} className="overview-configure">
+                  <span>Configure</span><ExternalLink className="w-3 h-3" />
+                </button>
+              </div>
             </div>
           </div>
+          </section>
         </div>
       )}
 
@@ -1052,6 +1155,32 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats }) 
                         When enabled, subscriptions activate directly without requiring live Stripe keys.
                         Perfect for testing promotion/demotion workflows or self-hosted setups where you manually
                         collect payments.
+                      </p>
+                    </label>
+                  </div>
+                </div>
+
+                <div className="md:col-span-3 pt-2">
+                  <div className="flex items-start gap-2.5 p-3 rounded-lg bg-neutral-950 border border-neutral-800">
+                    <input
+                      type="checkbox"
+                      id="freeTrialSetting"
+                      checked={settings.stripe.freeTrialEnabled !== false}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          stripe: { ...settings.stripe, freeTrialEnabled: e.target.checked },
+                        })
+                      }
+                      className="w-4 h-4 text-emerald-600 rounded bg-neutral-900 border-neutral-700 mt-0.5"
+                    />
+                    <label htmlFor="freeTrialSetting" className="text-xs text-neutral-300">
+                      <strong>Enable 2-day free trial</strong>
+                      <p className="text-[11px] text-neutral-500 mt-0.5">
+                        New subscribers get 2 days free on any billing cycle: a card is
+                        collected and verified at checkout, and the first charge lands when
+                        the trial ends. It is only advertised on the Monthly card. When off,
+                        the trial note is hidden and everyone is charged normally.
                       </p>
                     </label>
                   </div>
@@ -1561,7 +1690,85 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats }) 
       {/* ==========================================
           TAB 6: BOOTSTRAP ADMIN SETTINGS
       ========================================== */}
-      {adminTab === 'bootstrap' && <section className="portal-panel p-5"><h3>Administrator access</h3><p>Sign in with a directory account in the configured administrator group. For host recovery, run <code>docker compose exec slothflix node server/recover.mjs</code>.</p></section>}
+      {adminTab === 'bootstrap' && (
+        <section className="portal-panel p-5 space-y-4">
+          <div>
+            <h3>Administrator access</h3>
+            <p>Sign in with a directory account in the configured administrator group. For host recovery, run this command on the host:</p>
+            <div className="mt-2 flex items-stretch gap-2">
+              <pre className="flex-1 min-w-0 overflow-x-auto rounded-lg bg-neutral-950 border border-neutral-800 px-3 py-2 font-mono text-xs text-neutral-100"><code>{recoverCommand}</code></pre>
+              <button
+                type="button"
+                onClick={copyRecoverCommand}
+                aria-label="Copy recovery command"
+                className="shrink-0 px-3 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-medium flex items-center gap-1"
+              >
+                {copiedRecoverCommand ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                <span>{copiedRecoverCommand ? 'Copied!' : 'Copy'}</span>
+              </button>
+            </div>
+          </div>
+          <form
+            className="space-y-3 max-w-md"
+            onSubmit={(e) => { e.preventDefault(); void saveRecoveryPassword(); }}
+          >
+            <div>
+              <h4 className="text-sm font-semibold">Recovery password</h4>
+              <p className="text-xs text-neutral-400">
+                {settings?.bootstrapAdmin?.hasRecoveryPassword
+                  ? 'A custom recovery password is set. Setting a new one replaces it; the previous credential stops working.'
+                  : 'Set a recovery password to override the default created during setup. The setup default stops working once this is set.'}
+              </p>
+            </div>
+            <label className="block text-xs">
+              New recovery password
+              <span className="relative block mt-1">
+                <input
+                  type={showRecoveryPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  minLength={8}
+                  maxLength={256}
+                  value={recoveryPassword}
+                  onChange={(e) => setRecoveryPassword(e.target.value)}
+                  className="w-full pr-10"
+                  aria-label="New recovery password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowRecoveryPassword(!showRecoveryPassword)}
+                  title={showRecoveryPassword ? 'Hide password' : 'Show password'}
+                  aria-label={showRecoveryPassword ? 'Hide recovery password' : 'Show recovery password'}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-200"
+                >
+                  {showRecoveryPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </span>
+            </label>
+            <label className="block text-xs">
+              Confirm recovery password
+              <input
+                type={showRecoveryPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                minLength={8}
+                maxLength={256}
+                value={recoveryConfirm}
+                onChange={(e) => setRecoveryConfirm(e.target.value)}
+                className="block w-full mt-1"
+                aria-label="Confirm recovery password"
+              />
+            </label>
+            {recoveryError && <p role="alert" className="text-xs text-red-300">{recoveryError}</p>}
+            <button
+              type="submit"
+              disabled={recoveryBusy || !recoveryPassword || !recoveryConfirm}
+              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold text-xs flex items-center gap-1.5"
+            >
+              <KeyRound className="w-4 h-4" />
+              <span>{recoveryBusy ? 'Saving...' : 'Set recovery password'}</span>
+            </button>
+          </form>
+        </section>
+      )}
 
       {/* ==========================================
           TAB 7: AUDIT LOGS

@@ -4,6 +4,14 @@ import type { UserAccount } from './types.ts';
 import { plans, planPrice, type Plan } from '../src/plans.ts';
 import { storage } from './storage.ts';
 import { syncEngine } from './syncEngine.ts';
+import { checkoutTrial, TRIAL_DAYS } from './trial.ts';
+import {
+  LEGACY_PORTAL_TARGET_METADATA,
+  LEGACY_PRICE_LOOKUP_PREFIX,
+  PORTAL_TARGET_METADATA,
+  PRICE_LOOKUP_PREFIX,
+  metadataValue,
+} from './legacyNames.mjs';
 
 class StripeService {
   private checkoutInProgress = new Set<string>();
@@ -95,6 +103,9 @@ class StripeService {
     const { stripe } = storage.getSettings();
     const stripeClient = this.getStripeClient();
 
+    // Never-subscribed accounts get the 2-day Stripe trial on any tier:
+    // card collected and verified at checkout, first charge after the trial.
+    const trial = checkoutTrial(user, stripe.freeTrialEnabled !== false);
     const offer = Boolean(user.migrationEnd || user.creditUntil);
     if (user.upgradeOrder)
       throw Error('Manage this subscription at Upgrade.Chat.');
@@ -114,7 +125,13 @@ class StripeService {
         );
       }
     }
-    if (stripe.directMode && !offer && !user.pendingDiscount) {
+    if (
+      stripe.directMode &&
+      !offer &&
+      !user.migrationEnd &&
+      !user.creditUntil &&
+      !user.pendingDiscount
+    ) {
       if (!stripeClient && (user.stripeCustomerId || user.pendingCheckoutId))
         throw new Error(
           'Restore the Stripe connection before starting a new membership.',
@@ -148,6 +165,7 @@ class StripeService {
       currency,
       user.pendingDiscount?.id,
       through,
+      trial ? 'trial' + TRIAL_DAYS : '',
     ].join('/');
     const previousId = user.pendingCheckoutId;
     if (previousId) {
@@ -174,8 +192,12 @@ class StripeService {
     }
     const session = await stripeClient.checkout.sessions.create({
       mode: 'subscription',
+      // Always collect (and let Stripe verify) a card, including during
+      // the free trial, so the first charge can land when the trial ends.
+      payment_method_collection: 'always',
       subscription_data: {
         metadata: { userId: user.id, plan },
+        ...(trial ? { trial_period_days: TRIAL_DAYS } : {}),
         ...(trialEnd ? { trial_end: trialEnd } : {}),
       },
       ...(user.pendingDiscount
@@ -392,10 +414,19 @@ class StripeService {
           'Contact support to change the currency of an existing subscription.',
         );
       const tax = item.price.tax_behavior || 'unspecified';
-      const key = ['slothflix', plan, currency, amount, tax].join('_');
+      // Reuse a price created under the legacy lookup key rather than
+      // creating a duplicate; new prices get the generic key.
+      const key = [PRICE_LOOKUP_PREFIX, plan, currency, amount, tax].join('_');
+      const legacyKey = [LEGACY_PRICE_LOOKUP_PREFIX, plan, currency, amount, tax].join('_');
       let [price] = (
-        await client.prices.list({ lookup_keys: [key], active: true, limit: 1 })
-      ).data;
+        await client.prices.list({
+          lookup_keys: [key, legacyKey],
+          active: true,
+          limit: 2,
+        })
+      ).data.sort((a, b) =>
+        a.lookup_key === key ? -1 : b.lookup_key === key ? 1 : 0,
+      );
       if (!price) {
         const cycle = plans.find((p) => p.id === plan)!;
         price = await client.prices.create(
@@ -417,15 +448,33 @@ class StripeService {
       for await (const config of client.billingPortal.configurations.list({
         active: true,
       })) {
-        if (config.metadata?.slothflixTarget === price.id) {
+        if (
+          metadataValue(
+            config.metadata,
+            PORTAL_TARGET_METADATA,
+            LEGACY_PORTAL_TARGET_METADATA,
+          ) === price.id
+        ) {
           configId = config.id;
+          if (!config.metadata?.[PORTAL_TARGET_METADATA]) {
+            // Migrate a legacy-marked configuration in place; failure only
+            // means the legacy key is read again next time.
+            await client.billingPortal.configurations
+              .update(config.id, {
+                metadata: {
+                  [PORTAL_TARGET_METADATA]: price.id,
+                  [LEGACY_PORTAL_TARGET_METADATA]: '',
+                },
+              })
+              .catch(() => undefined);
+          }
           break;
         }
       }
       if (!configId) {
         const config = await client.billingPortal.configurations.create(
           {
-            metadata: { slothflixTarget: price.id },
+            metadata: { [PORTAL_TARGET_METADATA]: price.id },
             features: {
               subscription_update: {
                 enabled: true,
@@ -565,7 +614,11 @@ class StripeService {
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session;
         if (session.metadata?.signupId) {
-          if (session.payment_status === 'paid')
+          // A trial checkout completes with no payment due yet.
+          if (
+            session.payment_status === 'paid' ||
+            session.payment_status === 'no_payment_required'
+          )
             await paidSignup(session.metadata.signupId, session.id);
           break;
         }
@@ -598,7 +651,18 @@ class StripeService {
             session.subscription,
           );
           if (sub.status !== 'active' && sub.status !== 'trialing') break;
-          paidThrough = sub.items?.data?.[0]?.current_period_end;
+          paidThrough =
+            sub.status === 'trialing' && sub.trial_end
+              ? sub.trial_end
+              : sub.items?.data?.[0]?.current_period_end;
+          if (sub.status === 'trialing' && sub.trial_end) {
+            // Record the one-time trial so it can never be taken again,
+            // even after cancelling during the trial.
+            user.trialClaimedAt =
+              user.trialClaimedAt ||
+              new Date(event.created * 1000).toISOString();
+            user.trialEndsAt = new Date(sub.trial_end * 1000).toISOString();
+          }
           user.stripeSubscriptionId = sub.id;
         }
         if (typeof session.customer === 'string')

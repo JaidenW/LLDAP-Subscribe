@@ -9,7 +9,16 @@ from discord import app_commands
 guild = discord.Object(id=int(os.environ["DISCORD_GUILD_ID"]))
 eligible = {int(value) for key in ("LEGACY_SUBSCRIBER_ROLE_ID", "LEGACY_LIFETIME_ROLE_ID")
             if (value := os.getenv(key))}
-secret = (os.getenv("LLDAP_SUBSCRIBE_BOT_SECRET") or os.environ["SLOTHFLIX_BOT_SECRET"]).encode()
+# The pre-rename environment variable is still accepted as a fallback; see
+# server/legacyNames.mjs for the migration this mirrors.
+secret = (
+    os.getenv("LLDAP_SUBSCRIBE_BOT_SECRET")
+    or next(
+        (value for name, value in sorted(os.environ.items())
+         if name.endswith("_BOT_SECRET") and value),
+        "",
+    )
+).encode()
 origin = os.environ["APP_URL"].rstrip("/")
 if not eligible or len(secret) < 32:
     raise ValueError("Configure legacy roles and a private bot secret of at least 32 characters.")

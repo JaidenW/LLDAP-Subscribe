@@ -2,30 +2,35 @@
 .portal-app-jellyfin { --app-color: #c8b0ff; --app-tint: #302440; }
 .portal-app-plex { --app-color: #f4cf7c; --app-tint: #3c3020; }
 .portal-app-icon { display: grid; place-items: center; flex: 0 0 34px; width: 34px; height: 34px; border-radius: 10px; color: var(--app-color); background: var(--app-tint); }
-.portal-apps { margin-top: 20px; }
+/* Specificity must beat .portal-panel (member-portal.css, imported after
+   this file): its border/background would otherwise wrap the card grid
+   flush against the cards, reading as a second border on each card. */
+.portal-panel.portal-apps { margin-top: 20px; border: 0; border-radius: 0; background: transparent; overflow: visible; box-shadow: none; }
 .portal-app-grid, .app-settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
-.portal-app-grid { padding: 12px; }
-.portal-app-card, .app-settings-card { min-width: 0; padding: 14px; border: 1px solid #ffffff12; border-radius: 10px; background: linear-gradient(145deg, #ffffff04, transparent 75%); }
+.portal-app-grid { padding: 0; }
+.portal-apps .portal-panel-heading { padding-inline: 0; border-bottom: 0; }
+.portal-apps .portal-apps-login, .portal-apps .portal-apps-notice { padding-inline: 0; margin-inline: 0; }
+.portal-app-card, .app-settings-card { min-width: 0; padding: 14px; border: 1px solid var(--admin-border, var(--brand-border)); border-radius: 10px; background: var(--admin-surface, var(--brand-surface)); outline: 0; box-shadow: none; }
 .portal-app-card { display: flex; flex-direction: column; gap: 12px; }
 .portal-app-header, .portal-app-name, .app-settings-card-heading { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .portal-app-header { justify-content: space-between; }
 .portal-app-name h3 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -.025em; }
-.portal-app-card p, .app-settings-card p { color: #bfb2c9; font-size: 12px; line-height: 1.5; margin: 0; }
+.portal-app-card p, .app-settings-card p { color: color-mix(in srgb, var(--brand-text) 72%, var(--brand-accent-bright)); font-size: 12px; line-height: 1.5; margin: 0; }
 .portal-app-open { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 32px; width: 32px; height: 32px; border: 1px solid color-mix(in srgb, var(--app-color) 26%, transparent); border-radius: 8px; background: var(--app-tint); color: var(--app-color); text-decoration: none; }
 .portal-app-open:hover, .portal-app-discord:hover { border-color: var(--app-color); filter: brightness(1.12); }
 .portal-app-open:focus-visible, .portal-app-discord:focus-visible, .portal-app-field button:focus-visible { outline: 2px solid var(--app-color); outline-offset: 3px; }
-.portal-apps-login a, .app-settings-card > a { display: inline-flex; align-items: center; gap: 4px; color: #dbc9ec; font-size: 12px; text-decoration: none; }
+.portal-apps-login a, .app-settings-card > a { display: inline-flex; align-items: center; gap: 4px; color: color-mix(in srgb, var(--brand-text) 72%, var(--brand-accent-bright)); font-size: 12px; text-decoration: none; }
 .portal-apps-login a:hover, .app-settings-card > a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.portal-apps-login { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 18px; padding: 10px 16px; border-top: 1px solid #ffffff0c; color: #bbaec5; font-size: 12px; }
+.portal-apps-login { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 18px; padding: 10px 16px; border-top: 1px solid #ffffff0c; color: color-mix(in srgb, var(--brand-text) 72%, var(--brand-accent-bright)); font-size: 12px; }
 .portal-apps-login a { margin-left: auto; }
-.portal-apps-notice { margin: 12px 16px 0; color: #dcc7ee; font-size: 13px; }
-.portal-app-downloads { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; color: #a99bb5; font-size: 12px; }
-.portal-app-downloads a { display: inline-flex; align-items: center; gap: 4px; color: #d8c9e5; text-decoration: none; }
+.portal-apps-notice { margin: 12px 16px 0; color: color-mix(in srgb, var(--brand-text) 72%, var(--brand-accent-bright)); font-size: 13px; }
+.portal-app-downloads { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; color: color-mix(in srgb, var(--brand-muted) 82%, var(--brand-text)); font-size: 12px; }
+.portal-app-downloads a { display: inline-flex; align-items: center; gap: 4px; color: color-mix(in srgb, var(--brand-text) 72%, var(--brand-accent-bright)); text-decoration: none; }
 .portal-app-downloads a:hover { color: var(--app-color); text-decoration: underline; text-underline-offset: 3px; }
-.portal-app-setup { display: grid; gap: 6px; margin-top: auto; min-width: 0; min-height: 84px; border-top: 1px solid #ffffff10; padding-top: 10px; color: #c9b9d5; font-size: 12px; }
+.portal-app-setup { display: grid; gap: 6px; margin-top: auto; min-width: 0; min-height: 84px; border-top: 1px solid #ffffff10; padding-top: 10px; color: color-mix(in srgb, var(--brand-text) 72%, var(--brand-accent-bright)); font-size: 12px; }
 .portal-app-field { display: grid; grid-template-columns: 58px minmax(0, 1fr) 28px; align-items: center; gap: 6px; min-width: 0; }
-.portal-app-field > span:first-child { color: #a99bb5; font-size: 11px; }
-.portal-app-field input { display: block; width: 100%; min-width: 0; height: 26px; padding: 0 2px; border: 0; border-radius: 3px; background: transparent; color: #e8dbf2; font: 11px/1.5 ui-monospace, monospace; text-overflow: ellipsis; }
+.portal-app-field > span:first-child { color: color-mix(in srgb, var(--brand-muted) 82%, var(--brand-text)); font-size: 11px; }
+.portal-app-field input { display: block; width: 100%; min-width: 0; height: 26px; padding: 0 2px; border: 0; border-radius: 3px; background: transparent; color: color-mix(in srgb, var(--brand-text) 88%, var(--brand-accent-bright)); font: 11px/1.5 ui-monospace, monospace; text-overflow: ellipsis; }
 .portal-app-field input:focus { outline: 1px solid var(--app-color); outline-offset: 2px; }
 .portal-app-field button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid #ffffff15; border-radius: 6px; background: #ffffff04; color: var(--app-color); cursor: pointer; }
 .portal-app-field button:hover { background: var(--app-tint); border-color: var(--app-color); }
@@ -33,27 +38,29 @@
 .portal-app-discord { display: inline-flex; justify-self: start; align-items: center; gap: 6px; min-height: 28px; padding: 4px 8px; border: 1px solid color-mix(in srgb, var(--app-color) 26%, transparent); border-radius: 6px; background: var(--app-tint); color: var(--app-color); font-size: 11px; text-decoration: none; }
 .app-settings {
   max-width: 1040px;
-  padding: 24px;
-  border: 1px solid #39303f;
-  border-radius: 16px;
-  background: #141117;
+  padding: 24px 0;
+  border: 0;
+  background: transparent;
 }
 .app-settings-heading h3 { font-size: 24px; font-weight: 600; letter-spacing: -.035em; }
-.app-settings-heading p { margin: 6px 0 20px; color: #bfb2c9; font-size: 13px; }
-.app-settings-fields { border: 0; padding: 0; min-width: 0; }
+.app-settings-heading p { margin: 6px 0 20px; color: color-mix(in srgb, var(--brand-text) 72%, var(--brand-accent-bright)); font-size: 13px; }
+/* Specificity must beat .admin fieldset (index.css): its border/background
+   would otherwise wrap the card grid flush against the cards (padding 0),
+   reading as a second border on each individual card. */
+.admin .app-settings-fields { border: 0; border-radius: 0; background: transparent; box-shadow: none; padding: 0; margin: 0; min-width: 0; }
 .app-settings-card-heading { gap: 9px; margin-bottom: 13px; flex-wrap: wrap; }
 .app-settings-card-heading h4 { font-size: 15px; font-weight: 600; }
 .app-settings .portal-app-icon { width: 34px; height: 34px; flex-basis: 34px; border-radius: 9px; }
 .app-enable { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12px; cursor: pointer; }
-.app-enable input { width: 16px; height: 16px; accent-color: #bc87ff; }
-.app-settings-card > label { display: grid; gap: 7px; margin-top: 14px; color: #e3d6ed; font-size: 12px; }
-.app-settings input[type='url'] { min-width: 0; width: 100%; padding: 10px; border: 1px solid #4b3e55; border-radius: 7px; background: #0e0b12; color: #f4edf9; font-size: 13px; }
+.app-enable input { width: 16px; height: 16px; accent-color: var(--brand-accent-bright); }
+.app-settings-card > label { display: grid; gap: 7px; margin-top: 14px; color: color-mix(in srgb, var(--brand-text) 88%, var(--brand-accent-bright)); font-size: 12px; }
+.app-settings input[type='url'] { min-width: 0; width: 100%; padding: 10px; border: 1px solid var(--brand-border); border-radius: 7px; background: color-mix(in srgb, var(--brand-background) 55%, var(--brand-surface)); color: var(--brand-text); font-size: 13px; }
 .app-settings input[type='url']:disabled { opacity: .4; }
 .app-settings-card > a { margin-top: 9px; }
 .app-settings-save { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 14px; margin-top: 24px; }
-.app-settings-save p { margin-right: auto; font-size: 13px; color: #dcc7ee; }
+.app-settings-save p { margin-right: auto; font-size: 13px; color: color-mix(in srgb, var(--brand-text) 72%, var(--brand-accent-bright)); }
 .app-settings-save button { display: inline-flex; align-items: center; gap: 8px; }
-.app-settings-field-note { color: #bfb2c9; font-size: 11px; line-height: 1.5; }
+.app-settings-field-note { color: color-mix(in srgb, var(--brand-text) 72%, var(--brand-accent-bright)); font-size: 11px; line-height: 1.5; }
 @media (min-width: 561px) and (max-width: 900px) {
   .portal-app-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .portal-app-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -63,9 +70,215 @@
 }
 @media (max-width: 620px) {
   .portal-apps { margin-top: 14px; }
-  .portal-app-grid { padding: 10px; gap: 10px; }
+  .portal-app-grid { padding: 0; gap: 10px; }
   .portal-app-card { padding: 12px; gap: 10px; }
-  .portal-apps-login { padding: 10px 14px; }
-  .app-settings { padding: 18px; }
+  .portal-apps-login { padding: 10px 0; }
+  .app-settings { padding: 18px 0; }
   .app-settings input[type='url'] { font-size: 16px; }
 }
+
+/* ---- Symmetry / alignment pass (member apps) ---- */
+.portal-app-grid, .app-settings-grid { gap:16px; align-items:stretch; }
+.portal-app-card, .app-settings-card { height:100%; padding:16px; }
+.app-settings-card { display:flex; flex-direction:column; }
+.app-settings-card-heading { min-height:34px; margin-bottom:12px; flex-wrap:nowrap; }
+.app-settings-card-heading h4 { margin:0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.app-settings-card > label { margin-top:12px; }
+.app-settings-card > a { margin-top:auto; padding-top:12px; }
+.app-settings input[type='url'] { min-height:40px; padding-inline:12px; }
+.portal-app-header { min-height:34px; }
+.portal-app-name { min-width:0; }
+.portal-app-name h3 { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.portal-app-downloads { gap:8px 16px; min-height:20px; }
+.portal-apps .portal-panel-heading { min-height:0; padding:0 0 4px; }
+.portal-apps-login, .portal-apps-notice { margin-top:14px; }
+.app-settings-save { margin-top:20px; gap:12px; }
+.app-settings-save button { min-height:40px; padding-inline:18px; }
+@media (max-width:620px) {
+  .portal-app-grid, .app-settings-grid { gap:12px; }
+  .portal-app-card, .app-settings-card { padding:14px; }
+  .app-settings-save button { flex:1 1 auto; }
+}
+
+/* ---- Symmetry refinement: subtitle reserve + icon columns (apps) ---- */
+/* Card heads: fixed icon column, title column, action/toggle column */
+.portal-app-header { display:grid; grid-template-columns:minmax(0,1fr) 32px; align-items:center; gap:9px; }
+.portal-app-name, .app-settings-card-heading {
+  display:grid; grid-template-columns:34px minmax(0,1fr); align-items:center; gap:9px;
+}
+.app-settings-card-heading { grid-template-columns:34px minmax(0,1fr) auto; }
+.portal-app-icon { justify-self:start; }
+.app-enable { margin-left:0; justify-self:end; white-space:nowrap; }
+/* Descriptions reserve three lines so fields/downloads below start on
+   the same Y in every card in the row */
+.portal-app-card > p, .app-settings-card > p { min-height:54px; line-height:18px; }
+.portal-app-downloads { align-content:start; }
+.app-settings-card > label { margin-top:12px; }
+.app-settings-field-note { display:block; min-height:33px; line-height:16.5px; }
+
+/* ---- Library stats (admin editor + portal cards) ---- */
+.app-settings input[type='password'] { min-width: 0; width: 100%; min-height: 40px; padding: 10px 12px; border: 1px solid var(--brand-border); border-radius: 7px; background: color-mix(in srgb, var(--brand-background) 55%, var(--brand-surface)); color: var(--brand-text); font-size: 13px; }
+.app-library-interval { display: inline-flex; align-items: center; gap: 10px; margin-bottom: 16px; color: color-mix(in srgb, var(--brand-text) 88%, var(--brand-accent-bright)); font-size: 12px; }
+.app-library-stats { display: grid; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--brand-border); color: color-mix(in srgb, var(--brand-text) 72%, var(--brand-accent-bright)); font-size: 12px; line-height: 1.5; }
+.app-library-stats ul { margin: 0; padding-left: 16px; }
+.app-library-error { color: #f0a3a3; }
+.app-library-refresh { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 32px; padding: 6px 12px; border: 1px solid var(--brand-border); border-radius: 7px; background: transparent; color: var(--brand-text); font-size: 12px; cursor: pointer; }
+.app-library-refresh:hover:not(:disabled) { border-color: var(--brand-accent-bright); }
+.app-library-refresh:disabled { opacity: .5; cursor: default; }
+.app-library-actions { display: flex; flex: 1 1 100%; flex-wrap: nowrap; align-items: stretch; gap: 8px; }
+.app-library-actions .app-library-refresh { flex: 1 1 0; min-width: 0; justify-content: center; }
+.app-library-refresh.app-library-test-ok { color: #9fd8a8; border-color: color-mix(in srgb, #9fd8a8 45%, transparent); }
+.portal-app-library { min-height: 0 !important; font-weight: 600; }
+@media (max-width: 620px) {
+  .app-settings input[type='password'] { font-size: 16px; }
+}
+
+/* ---- Compact member app cards ---- */
+.admin .app-settings { padding: 14px 0; }
+.admin .app-settings-heading h3 { font-size: 20px; }
+.admin .app-settings-heading p { margin: 4px 0 12px; font-size: 12.5px; line-height: 1.45; }
+.admin .app-settings-grid { gap: 10px; }
+.admin .app-settings-card { padding: 11px 12px 9px; }
+.admin .app-settings-card-heading { grid-template-columns: 28px minmax(0, 1fr) auto auto; gap: 7px; min-height: 28px; margin-bottom: 7px; }
+.admin .app-settings .portal-app-icon { width: 28px; height: 28px; flex-basis: 28px; border-radius: 8px; }
+.admin .app-settings-card-heading h4 { font-size: 14px; }
+.admin .app-settings-card > p { min-height: 32px; font-size: 11.5px; line-height: 16px; }
+.admin .app-enable { gap: 5px; font-size: 11.5px; }
+.admin .app-enable input { width: 14px; height: 14px; }
+.app-library-reorder { display: inline-flex; gap: 3px; }
+.admin .app-library-reorder button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; min-height: 24px; padding: 0; border: 1px solid var(--brand-border); border-radius: 6px; background: transparent; color: var(--brand-text); cursor: pointer; }
+.admin .app-library-reorder button:hover:not(:disabled) { border-color: var(--brand-accent-bright); }
+.admin .app-library-reorder button:disabled { opacity: .35; cursor: default; }
+.app-library-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 10px; }
+.admin .app-library-interval { margin-bottom: 0; gap: 7px; }
+.admin .app-library-interval select { min-height: 28px; padding: 3px 24px 3px 8px; font-size: 12px; }
+.app-library-scan-status { font-size: 12px; color: color-mix(in srgb, var(--brand-text) 72%, var(--brand-accent-bright)); }
+.app-settings-fields-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px; margin-top: 8px; }
+.admin .app-settings-card > label, .admin .app-settings-fields-row > label { display: grid; gap: 4px; margin-top: 8px; font-size: 11.5px; color: color-mix(in srgb, var(--brand-text) 88%, var(--brand-accent-bright)); }
+.admin .app-settings-fields-row > label { margin-top: 0; min-width: 0; }
+.admin .app-settings input[type='url'], .admin .app-settings input[type='password'] { min-height: 32px; padding: 6px 9px; font-size: 12.5px; border-radius: 6px; }
+.admin .app-settings-field-note { min-height: 0; font-size: 10.5px; line-height: 1.35; }
+.admin .app-library-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; margin-top: 7px; padding-top: 6px; font-size: 11.5px; line-height: 1.4; }
+.admin .app-library-stats ul { display: contents; }
+.admin .app-library-stats li { list-style: none; }
+.admin .app-library-actions { display: flex; flex: 1 1 100%; flex-wrap: nowrap; align-items: stretch; gap: 8px; margin-left: 0; }
+.admin .app-library-refresh { min-height: 30px; padding: 4px 9px; font-size: 11.5px; border-radius: 6px; }
+.admin .app-settings-save { margin-top: 12px; gap: 10px; }
+.admin .app-settings-save button { min-height: 34px; padding-inline: 14px; }
+@media (max-width: 620px) {
+  .admin .app-settings-card { padding: 10px; }
+  .admin .app-settings input[type='url'], .admin .app-settings input[type='password'] { font-size: 16px; }
+  .admin .app-library-actions { margin-left: 0; }
+}
+
+/* ---- Floating library scan toast (admin level) ----
+   Solid, restrained surface: no gradient, glow, or glass blur. */
+.library-scan-toast {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  /* Clear the 60px admin footer bar, plus a 16px gap. */
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  z-index: 1200;
+  width: min(340px, calc(100vw - 24px));
+  padding: 12px 14px;
+  border: 1px solid var(--admin-border, var(--brand-border));
+  border-radius: 10px;
+  background: var(--admin-surface, var(--brand-surface-alt));
+  color: var(--brand-text);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+  animation: library-scan-toast-in .18s ease-out;
+}
+@keyframes library-scan-toast-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.library-scan-toast-head { display: flex; align-items: center; gap: 9px; }
+.library-scan-toast-head strong { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; letter-spacing: -.01em; }
+/* Chip (border/background) lives on the wrapper so the spinner
+   animation rotates only the glyph, never its background. */
+.library-scan-toast-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: 0 0 auto; box-sizing: content-box;
+  width: 15px; height: 15px; padding: 5px;
+  border: 1px solid var(--admin-border, var(--brand-border));
+  border-radius: 7px; color: var(--brand-muted);
+  background: color-mix(in srgb, var(--brand-text) 5%, transparent);
+}
+.library-scan-toast-icon > svg { display: block; width: 15px; height: 15px; }
+.library-scan-toast-running .library-scan-toast-icon { color: var(--brand-accent-bright); }
+.library-scan-toast-succeeded .library-scan-toast-icon { color: #8fceaa; }
+.library-scan-toast-failed { border-color: color-mix(in srgb, #e08a8a 40%, var(--brand-border)); }
+.library-scan-toast-failed .library-scan-toast-icon { color: #e0a0a0; }
+.library-scan-toast-cancelled .library-scan-toast-icon { color: var(--brand-muted); }
+.library-scan-spinner { animation: library-scan-spin 1s linear infinite; }
+@keyframes library-scan-spin { to { transform: rotate(360deg); } }
+.library-scan-toast-actions { display: inline-flex; gap: 2px; margin-left: auto; }
+.library-scan-toast-actions button {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; min-height: 26px; padding: 0;
+  border: 0; border-radius: 6px; background: transparent;
+  color: var(--brand-muted); cursor: pointer;
+}
+.library-scan-toast-actions button:hover { background: color-mix(in srgb, var(--brand-text) 7%, transparent); color: var(--brand-text); }
+.library-scan-toast-actions button:focus-visible,
+.library-scan-cancel:focus-visible,
+.library-scan-toast-minimized:focus-visible { outline: 2px solid var(--brand-accent-bright); outline-offset: 2px; }
+.library-scan-toast p {
+  margin: 5px 0 0 36px; font-size: 12px; line-height: 1.45;
+  color: var(--brand-muted);
+  overflow-wrap: anywhere;
+}
+.library-scan-progress {
+  height: 4px; margin: 10px 0 2px 36px; border-radius: 999px;
+  background: color-mix(in srgb, var(--brand-text) 12%, transparent);
+  overflow: hidden;
+}
+.library-scan-progress span {
+  display: block; width: 38%; height: 100%; border-radius: inherit;
+  background: var(--brand-accent-bright);
+  animation: library-scan-progress-slide 1.3s ease-in-out infinite;
+}
+@keyframes library-scan-progress-slide {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(280%); }
+}
+.library-scan-cancel {
+  margin: 9px 0 0 36px; min-height: 28px; padding: 4px 10px;
+  border: 1px solid var(--admin-border, var(--brand-border));
+  border-radius: 6px; background: transparent;
+  color: var(--brand-muted); font-size: 12px; cursor: pointer;
+}
+.library-scan-cancel:hover:not(:disabled) { background: color-mix(in srgb, var(--brand-text) 7%, transparent); color: var(--brand-text); }
+.library-scan-cancel:disabled { opacity: .55; cursor: default; }
+.library-scan-toast-minimized {
+  display: inline-flex; align-items: center; gap: 7px;
+  width: auto; padding: 8px 12px; border-radius: 999px;
+  font-size: 12.5px; cursor: pointer;
+}
+.library-scan-toast-minimized .library-scan-spinner { color: var(--brand-accent-bright); }
+@media (max-width: 760px) {
+  /* Sit above the floating branding save bar instead of overlapping it. */
+  .library-scan-toast { bottom: calc(140px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 620px) {
+  .library-scan-toast { right: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .library-scan-toast, .library-scan-progress span { animation: none; }
+  .library-scan-spinner { animation-duration: 2.4s; }
+}
+
+/* Member Apps: cards flush with sidebar top; interval bottom-left. */
+.admin .app-settings { padding-top: 0; }
+.admin .app-settings-fields { margin-top: 0; padding-top: 0; }
+.admin .app-settings-save { justify-content: space-between; }
+.admin .app-settings-save .app-library-interval {
+  display: inline-flex; align-items: center; gap: 8px;
+  margin-right: auto; font-size: 12px;
+}
+.admin .app-settings-save p { margin-right: 0; }
+.admin .app-settings-save .app-library-scan-controls {
+  display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px 18px;
+  margin-right: auto;
+}
+.admin .app-settings-save .app-library-scan-controls .app-library-interval { margin-right: 0; }

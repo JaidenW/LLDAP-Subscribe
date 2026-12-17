@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { LEGACY_ENV } from '../server/legacyNames.mjs';
 
 test('explicit setup passwords work without changing initialized or legacy-default behavior', (t) => {
   const directory = mkdtempSync(resolve('.membership-test-'));
@@ -16,7 +17,7 @@ test('explicit setup passwords work without changing initialized or legacy-defau
     };
     for (const key of [
       'LLDAP_SUBSCRIBE_SETUP_PASSWORD', 'LLDAP_SUBSCRIBE_SETUP_PASSWORD_FILE',
-      'SLOTHFLIX_SETUP_PASSWORD', 'SLOTHFLIX_SETUP_PASSWORD_FILE',
+      ...Object.values(LEGACY_ENV),
     ]) delete env[key];
     if (supplied) env.LLDAP_SUBSCRIBE_SETUP_PASSWORD = supplied;
     const output = execFileSync(process.execPath, ['--input-type=module', '-e', `

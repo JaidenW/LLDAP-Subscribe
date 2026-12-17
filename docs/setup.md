@@ -36,10 +36,12 @@ To provide your own initial password before first launch, set `LLDAP_SUBSCRIBE_S
 
 When upgrading an existing installation, back up both databases. Use the existing custom setup passcode or supply one via the environment for the first upgraded start. An installation that still has the historical public default receives a generated password. Existing membership records stay in place.
 
-If all administrators lose access, run the following **on the Docker host**, choose **Use a host recovery password** and repeat the directory confirmation within ten minutes.
+You can also set a custom recovery password in **Administration → Credentials** (8–256 characters). Once set, it replaces the setup default and any previous recovery password; only a hash is stored. Setting one clears outstanding host recovery tokens.
+
+If all administrators lose access, run the following **on the Docker host**, choose **Use a host recovery password** and repeat the directory confirmation within ten minutes. This still works when a custom recovery password is set; re-run the command for a fresh one-use token.
 
 ```sh
-docker compose exec lldap-subscribe node server/recover.mjs
+docker compose exec [your-container-name] node server/recover.mjs
 ```
 
 ## 3. Connect your directory
@@ -155,13 +157,25 @@ Open **Administration → Member apps** and enable the services you use. Emby an
 
 The **Discord invite or support link** is configured in **Administration → Discord**. It also adds a **Join our Discord** button beneath the homepage Membership tagline and works without enabling the bot. Existing saved invite links are retained.
 
-Only enabled apps appear in **My account → Your apps**. Each card includes Android and iOS download links. The apps section sits below Membership and Account settings. Emby and Jellyfin show compact server and username rows; each copy button copies only that value. The password reminder appears once beneath the cards. All apps have matching launch buttons in the top-right corner, and Plex has a Discord invitation link in its divided footer. Set **Mobile server address** in administration if it differs from the web link; otherwise the server link is used. Plex members use their own Plex account after receiving an invitation. App links are available to signed-in members, and launch/invitation buttons require an active membership. Disabling an app hides its card while retaining its saved link. Apps start disabled on upgrades; the existing single-service button remains until apps are enabled.
+Only enabled apps appear in **My account → Your apps**. Each card includes Android and iOS download links. The apps section sits below Membership and Account settings. Emby and Jellyfin show compact server and username rows; each copy button copies only that value. The password reminder appears once beneath the cards. All apps have matching launch buttons in the top-right corner, and Plex has a Discord invitation link in its divided footer. Plex members use their own Plex account after receiving an invitation. App links are available to signed-in members, and launch/invitation buttons require an active membership. Disabling an app hides its card while retaining its saved link. Apps start disabled on upgrades; the existing single-service button remains until apps are enabled.
+
+### Library stats
+
+Each app can report library size and title count. In **Administration → Member apps**, add that app's API key (Emby/Jellyfin) or token (Plex); credentials are write-only — saved values are never shown again. If the container should scan over your LAN instead of the public link, also set the optional **Internal server address**. Use **Test connection** to verify access, then **Refresh stats** to scan. Scans run in the background with progress shown in administration, and can be cancelled without losing the last good stats.
+
+Card order is scan priority: use the left/right arrows to reorder (leftmost first). A scan stops at the first app that succeeds and falls back to the next on failure, so totals are never summed across apps. **Library scan** mode is **Estimate (fast)** by default, which samples the library and shows an approximate size (≈); choose **Exact** to count every item. Auto-refresh can be Never, Daily, Weekly, or Monthly (Monthly by default). Once a scan completes, the homepage and member portal show the winning source's approximate size and title count as **Library**, without naming the app.
 
 Compose uses the short container names `lldap-subscribe` and `lldap-subscribe-bot`. Apply updates from the same deployment folder with the existing environment file and data volume so Compose can recreate the current services under their new names.
 
 ## Branding and member photos
 
-Branding is editable in **Administration → Branding**. Choose text and an icon or upload a navigation logo. Set the banner logo and tagline independently. Favicon uploads accept ICO directly or convert a PNG, JPEG or WebP to a 64 × 64 PNG. Images are saved in the persistent site database. Under **Discord & link preview**, set the embed title and description; blank fields follow the site name. Shared links include the favicon, a contained logo, and a website button. Discord caches previews; try sharing a new query string after saving, such as `?preview=2`.
+Branding is editable in **Administration → Branding**, across three tabs: **Identity & logos**, **Colours**, and **Sharing**. Unsaved edits survive tab switches; a floating save bar appears when there are changes, with **Save** and **Revert changes**.
+
+On **Identity & logos**, the live preview at the top is click-to-edit: site name, banner text, and tagline edit in place, logos click to replace, and **Edit background** sets the landing hero — one combined upload accepting a PNG/JPEG/WebP image (up to 5 MB) or an MP4/WebM video (up to 25 MB, plays muted on a loop); clearing it restores the default video. Specifying a logo image overrides the text; removing it returns to text. Favicon uploads accept ICO directly or convert a PNG, JPEG or WebP to a 64 × 64 PNG. Images are saved in the persistent site database.
+
+On **Colours**, pick one of the presets or edit the current ten-colour palette directly: click a swatch to open the colour picker, or type a hex value. Changing the accent recomputes the rest of the scheme; other colours override individually. Saved colours apply across the homepage, member portal, and administration, and can be reset to the default purple theme.
+
+On **Sharing**, set the Discord/link-preview embed title and description in the click-to-edit preview; blank fields follow the site name. Shared links include the favicon, a contained logo, and a website button, and the embed accent bar follows your branding colour. Discord caches previews; try sharing a new query string after saving, such as `?preview=2`.
 
 Member photos load from LLDAP on account entry and when returning to the page. Profile uploads accept PNG, JPEG and WebP up to 5 MB and convert them to JPEG for LLDAP. Saving a photo requires the member’s current password. Other applications can read the same photo through LLDAP’s `jpegPhoto` attribute. [LLDAP avatar schema](https://github.com/lldap/lldap/blob/main/schema.graphql)
 
@@ -169,4 +183,4 @@ Member photos load from LLDAP on account entry and when returning to the page. P
 
 Back up the website database and LLDAP before switching containers. The generic release uses the service name `lldap-subscribe` and volume `lldap-subscribe-data`. If your current installation has another data volume, set `LLDAP_SUBSCRIBE_VOLUME` in `.env` to that exact existing volume name before starting it. Stop the old web instance before attaching the new one to the same database.
 
-The earlier `SLOTHFLIX_DATA_DIR`, `SLOTHFLIX_SETUP_PASSWORD`, `SLOTHFLIX_SETUP_PASSWORD_FILE` and `SLOTHFLIX_BOT_SECRET` environment variables remain accepted. Prefer `LLDAP_SUBSCRIBE_*` names for new deployments. Existing saved branding stays editable in administration. Internal session and Stripe metadata identifiers remain compatible with existing memberships.
+Renaming is a soft migration, so existing installations need no manual changes. The earlier `SLOTHFLIX_DATA_DIR`, `SLOTHFLIX_SETUP_PASSWORD`, `SLOTHFLIX_SETUP_PASSWORD_FILE` and `SLOTHFLIX_BOT_SECRET` environment variables remain accepted as fallbacks; prefer the `LLDAP_SUBSCRIBE_*` names for new deployments, and rename them in `.env` whenever convenient (the Discord bot container only receives `LLDAP_SUBSCRIBE_BOT_SECRET` from Compose, so that one must use the new name there). Session and checkout cookies are now written as `lldap_subscribe_*`; cookies under the old name are still read and are cleared on the next sign-in, so nobody is logged out by the upgrade. Stripe prices, billing-portal configurations and subscription adjustment markers created under the old identifiers are recognised and reused, while anything new is created with generic names, so existing memberships keep working. Existing saved branding stays editable in administration.

@@ -7,6 +7,11 @@ import { stripeService } from './stripe.ts';
 import { syncEngine } from './syncEngine.ts';
 import { subject } from './sessions.ts';
 import type { UserAccount } from './types.ts';
+import {
+  ADJUSTMENT_METADATA,
+  LEGACY_ADJUSTMENT_METADATA,
+  metadataValue,
+} from './legacyNames.mjs';
 
 type Kind = 'migration' | 'credit' | 'discount';
 type Row = {
@@ -269,7 +274,7 @@ router.post('/apply', async (req, res) => {
               const sub = await client.subscriptions.retrieve(row.subId);
               if (
                 sub.discounts.length &&
-                sub.metadata.slothflix_adjustment !== id
+                metadataValue(sub.metadata, ADJUSTMENT_METADATA, LEGACY_ADJUSTMENT_METADATA) !== id
               )
                 throw Error(
                   'Review the existing Stripe discount before replacing it.',
@@ -279,7 +284,10 @@ router.post('/apply', async (req, res) => {
                 {
                   discounts: [{ coupon: coupon.id }],
                   proration_behavior: 'none',
-                  metadata: { slothflix_adjustment: id },
+                  metadata: {
+                    [ADJUSTMENT_METADATA]: id,
+                    [LEGACY_ADJUSTMENT_METADATA]: '',
+                  },
                 },
                 { idempotencyKey: key },
               );
@@ -296,7 +304,7 @@ router.post('/apply', async (req, res) => {
               const sub = await client.subscriptions.retrieve(row.subId);
               if (
                 sub.items.data[0]?.current_period_end !== row.period &&
-                sub.metadata.slothflix_adjustment !== id
+                metadataValue(sub.metadata, ADJUSTMENT_METADATA, LEGACY_ADJUSTMENT_METADATA) !== id
               )
                 throw Error('Billing period changed. Preview again.');
               const end = Math.floor(Date.parse(row.end!) / 1000);
@@ -305,7 +313,10 @@ router.post('/apply', async (req, res) => {
                 {
                   trial_end: end,
                   proration_behavior: 'none',
-                  metadata: { slothflix_adjustment: id },
+                  metadata: {
+                    [ADJUSTMENT_METADATA]: id,
+                    [LEGACY_ADJUSTMENT_METADATA]: '',
+                  },
                 },
                 { idempotencyKey: key },
               );

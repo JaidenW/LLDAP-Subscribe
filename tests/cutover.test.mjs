@@ -169,7 +169,12 @@ test('directory handoff, Discord registration, imports and membership adjustment
       status: r.status,
       data,
       location: r.headers.get('location'),
-      cookie: r.headers.getSetCookie()[0]?.split(';')[0],
+      // Sessions clear the legacy cookie before setting the generic one;
+      // take the first cookie with a value, not the empty clear.
+      cookie: r.headers
+        .getSetCookie()
+        .map((value) => value.split(';')[0])
+        .find((value) => value.slice(value.indexOf('=') + 1)),
     };
   }
   const generated = join(dir, 'data', 'setup-password'),
@@ -275,7 +280,14 @@ test('directory handoff, Discord registration, imports and membership adjustment
   };
   const appSettings = await a('settings', { memberApps: configuredApps });
   assert.equal(appSettings.status, 200);
-  assert.deepEqual(appSettings.data.settings.memberApps, configuredApps);
+  // setupUrl is a legacy field: accepted on save, dropped from the
+  // normalized settings that come back.
+  assert.deepEqual(appSettings.data.settings.memberApps, {
+    emby: configuredApps.emby,
+    jellyfin: { enabled: false, url: configuredApps.jellyfin.url },
+    plex: configuredApps.plex,
+    discordInviteUrl: configuredApps.discordInviteUrl,
+  });
   assert.equal((await request('public-config')).data.memberApps, null);
   assert.equal((await a('settings', { memberApps: { jellyfin: { enabled: true } } })).status, 200);
   assert.equal(storage.getSettings().memberApps.emby.enabled, true);
@@ -296,7 +308,9 @@ test('directory handoff, Discord registration, imports and membership adjustment
   assert.equal(configuredBilling.stripe.webhookSecret, '');
   assert.ok(!JSON.stringify(configuredBilling).includes(secretKey));
   assert.ok(!JSON.stringify(configuredBilling).includes(webhookSecret));
-  await a('settings', configuredBilling);
+  // Re-posting the safe settings view round-trips (read-only fields
+  // such as memberAppLibrary scanStatus/hasCredential/stats are ignored).
+  assert.equal((await a('settings', configuredBilling)).status, 200);
   const reloadedBilling = (await a('settings')).data.settings;
   assert.deepEqual(reloadedBilling.stripeStatus, { hasSecretKey: true, hasWebhookSecret: true });
   assert.equal(storage.getSettings().stripe.secretKey, secretKey);
@@ -327,7 +341,7 @@ test('directory handoff, Discord registration, imports and membership adjustment
   assert.equal(saved.discordLinking.callbackUrl,'http://localhost/api/discord/callback');
   assert.equal(saved.discord.clientSecret,'');
   assert.ok(!JSON.stringify(saved).includes('saved-oauth-secret'));
-  await a('settings',saved);
+  assert.equal((await a('settings',saved)).status,200);
   assert.equal(storage.getSettings().discord.clientSecret,'saved-oauth-secret');
   assert.equal(storage.getSettings().discord.lifetimeRoleId,'life-channel');
   assert.equal((await request('public-config')).data.discordEnabled,true);
@@ -393,7 +407,7 @@ test('directory handoff, Discord registration, imports and membership adjustment
   assert.equal(memberConfig.plex.enabled, true);
   assert.equal(memberConfig.jellyfin.enabled, false);
   assert.equal(memberConfig.jellyfin.url, '');
-  assert.equal(memberConfig.jellyfin.setupUrl, '');
+  assert.equal('setupUrl' in memberConfig.jellyfin, false);
   assert.equal(memberConfig.discordInviteUrl, configuredApps.discordInviteUrl);
 
   async function verifyLink(identity) {

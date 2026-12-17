@@ -11,9 +11,15 @@ import type { Request, Response } from 'express';
 import { plans, planPrice } from '../src/plans.ts';
 import { storage } from './storage.ts';
 import { stripeService } from './stripe.ts';
+import { TRIAL_DAYS } from './trial.ts';
 import { lldapService } from './lldap.ts';
 import { startSession, subject } from './sessions.ts';
 import type { PendingSignup, UserAccount } from './types.ts';
+import {
+  CHECKOUT_COOKIE,
+  LEGACY_CHECKOUT_COOKIE,
+  cookieValue,
+} from './legacyNames.mjs';
 
 export const signupRouter = express.Router();
 class SignupError extends Error {
@@ -83,6 +89,21 @@ function client() {
   if (!stripe) throw new SignupError(503, unavailable);
   return stripe;
 }
+// The trial (any tier) is only for people who have never subscribed. An email
+// with any earlier Stripe subscription (even cancelled, even if the local
+// account was deleted) is charged normally with no trial.
+async function subscribedBefore(email: string) {
+  const stripe = client();
+  for await (const customer of stripe.customers.list({ email })) {
+    for await (const _sub of stripe.subscriptions.list({
+      customer: customer.id,
+      status: 'all',
+      limit: 1,
+    }))
+      return true;
+  }
+  return false;
+}
 async function paid(s: PendingSignup) {
   if (!s.checkoutId)
     throw new SignupError(409, 'Payment has not been confirmed yet.');
@@ -91,41 +112,63 @@ async function paid(s: PendingSignup) {
   });
   const sub = checkout.subscription;
   const invoice = typeof sub === 'object' && sub?.latest_invoice;
-  const end = typeof sub === 'object' && sub?.items.data[0]?.current_period_end;
+  // A Monthly trial completes as 'trialing' with nothing charged yet: the
+  // card is verified, access starts now, first charge at trial end.
+  const trialing = typeof sub === 'object' && sub?.status === 'trialing';
+  const end =
+    typeof sub === 'object' &&
+    (trialing && sub.trial_end
+      ? sub.trial_end
+      : sub?.items.data[0]?.current_period_end);
+  const item = typeof sub === 'object' ? sub?.items.data[0] : undefined;
   if (
     checkout.mode !== 'subscription' ||
     checkout.status !== 'complete' ||
-    checkout.payment_status !== 'paid' ||
+    (trialing
+      ? checkout.payment_status !== 'no_payment_required' &&
+        checkout.payment_status !== 'paid'
+      : checkout.payment_status !== 'paid') ||
     checkout.metadata?.signupId !== s.id ||
     checkout.metadata?.plan !== s.plan ||
-    checkout.amount_total !== s.amount ||
+    (trialing
+      ? item?.price?.unit_amount !== s.amount
+      : checkout.amount_total !== s.amount) ||
     checkout.currency !== s.currency ||
     checkout.customer_details?.email?.toLowerCase() !== s.email ||
     typeof checkout.customer !== 'string' ||
     !sub ||
     typeof sub !== 'object' ||
-    sub.status !== 'active' ||
+    (sub.status !== 'active' && !trialing) ||
     !invoice ||
     typeof invoice !== 'object' ||
     invoice.status !== 'paid' ||
-    !invoice.status_transitions.paid_at ||
+    (!trialing && !invoice.status_transitions.paid_at) ||
     !end ||
     end * 1000 <= Date.now()
   )
     throw new SignupError(
       409,
-      'An active paid subscription could not be confirmed. If you paid, contact support before starting another checkout.',
+      'An active subscription could not be confirmed. If you paid, contact support before starting another checkout.',
     );
+  const paidAt = invoice.status_transitions.paid_at;
   return {
     stripeCustomerId: checkout.customer,
     stripeSubscriptionId: sub.id,
     subscribedAt: new Date(sub.start_date * 1000).toISOString(),
     currentPeriodEnd: new Date(end * 1000).toISOString(),
-    lastPaymentAt: new Date(
-      invoice.status_transitions.paid_at * 1000,
-    ).toISOString(),
-    lastPaymentAmountMinor: invoice.amount_paid,
-    lastPaymentCurrency: invoice.currency,
+    ...(trialing
+      ? {
+          trialClaimedAt: new Date(sub.start_date * 1000).toISOString(),
+          trialEndsAt: new Date(end * 1000).toISOString(),
+        }
+      : {}),
+    ...(paidAt && invoice.amount_paid > 0
+      ? {
+          lastPaymentAt: new Date(paidAt * 1000).toISOString(),
+          lastPaymentAmountMinor: invoice.amount_paid,
+          lastPaymentCurrency: invoice.currency,
+        }
+      : {}),
   };
 }
 
@@ -155,7 +198,7 @@ async function sendLink(s: PendingSignup) {
       to: [s.email],
       subject: 'Finish setting up ' + (storage.getSettings().branding?.name || 'LLDAP-Subscribe'),
       text:
-        'Your membership is paid. Choose your username and password here:\n\n' +
+        'Your membership has started. Choose your username and password here:\n\n' +
         url +
         '\n\nThis link expires in 24 hours.',
     }),
@@ -267,11 +310,16 @@ signupRouter.post(
       throw new SignupError(503, unavailable);
     const appUrl = origin();
     const stripe = client();
+    const existing = cookieValue(req.headers.cookie || '', [
+      CHECKOUT_COOKIE,
+      LEGACY_CHECKOUT_COOKIE,
+    ]);
     const browser =
-      /(?:^|;\s*)slothflix_checkout=([a-f0-9]{64})(?:;|$)/.exec(
-        req.headers.cookie || '',
-      )?.[1] || randomBytes(32).toString('hex');
-    res.cookie('slothflix_checkout', browser, {
+      existing && /^[a-f0-9]{64}$/.test(existing)
+        ? existing
+        : randomBytes(32).toString('hex');
+    res.clearCookie(LEGACY_CHECKOUT_COOKIE, { path: '/api/signup' });
+    res.cookie(CHECKOUT_COOKIE, browser, {
       httpOnly: true,
       sameSite: 'lax',
       secure: appUrl.startsWith('https:'),
@@ -293,6 +341,11 @@ signupRouter.post(
       const amount = Math.round(planPrice(settings, cycle.id) * 100);
       if (!Number.isSafeInteger(amount) || amount <= 0)
         throw new SignupError(503, unavailable);
+      // Any recurring tier trials for a never-subscribed email; it is
+      // only advertised on the Monthly card.
+      const trial =
+        settings.freeTrialEnabled !== false &&
+        !(await subscribedBefore(email));
       // A process can stop after Stripe accepted a checkout but before its ID reached disk.
       if (s && !s.checkoutId && Date.now() - s.created >= 60000) {
         let recovered: string | undefined;
@@ -332,6 +385,7 @@ signupRouter.post(
             s.plan === cycle.id &&
             s.amount === amount &&
             s.currency === settings.currency.toLowerCase() &&
+            (previous.metadata?.trial === '1') === trial &&
             previous.url
           ) {
             res.json({ url: previous.url });
@@ -362,7 +416,11 @@ signupRouter.post(
       }
       // Retry exactly the original Stripe request if the response was interrupted.
       const original = plans.find((p) => p.id === s.plan)!;
-      const metadata = { signupId: s.id, plan: s.plan };
+      const metadata = {
+        signupId: s.id,
+        plan: s.plan,
+        ...(trial ? { trial: '1' } : {}),
+      };
       const customer = await stripe.customers.create(
         { email: s.email, metadata: { signupId: s.id } },
         { idempotencyKey: 'signup-customer-' + s.id },
@@ -371,10 +429,16 @@ signupRouter.post(
         {
           mode: 'subscription',
           allowed_payment_method_types: ['card'],
+          // Card is collected and verified up front, including during the
+          // free trial; the first charge lands when the trial ends.
+          payment_method_collection: 'always',
           customer: customer.id,
           client_reference_id: s.id,
           metadata,
-          subscription_data: { metadata },
+          subscription_data: {
+            metadata,
+            ...(trial ? { trial_period_days: TRIAL_DAYS } : {}),
+          },
           line_items: [
             {
               quantity: 1,

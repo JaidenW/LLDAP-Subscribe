@@ -1,4 +1,4 @@
-import { shareText } from './branding';
+import { colorVariables, shareText } from './branding';
 import { Preloader } from './components/Preloader';
 import { useState, useEffect, useCallback } from 'react';
 import { Navbar } from './components/Navbar';
@@ -45,6 +45,10 @@ export default function App() {
   useEffect(() => {
     if (user?.id) fetchConfig().catch(() => {});
   }, [fetchConfig, user?.id]);
+  useEffect(() => {
+    for (const [name, value] of Object.entries(colorVariables(config?.branding?.colors)))
+      document.documentElement.style.setProperty(name, value);
+  }, [config?.branding?.colors]);
   useEffect(() => {
     const { title, description: text } = shareText(config?.branding);
     document.title = title;
@@ -96,7 +100,7 @@ export default function App() {
           <main>
             {admin ? (
               <div className="admin shell">
-                <AdminPanel stats={stats} onRefreshData={refresh} />
+                <AdminPanel stats={stats} onRefreshData={refresh} branding={config?.branding} />
               </div>
             ) : user ? (
               <UserPortal

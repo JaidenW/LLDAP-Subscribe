@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react';
-import { ArrowUpRight, Check, CirclePlay, Copy, MessageCircle, Play, Smartphone, TvMinimalPlay } from 'lucide-react';
-import { appDefinitions, type MemberAppsConfig } from '../memberApps';
-
-const icons = { emby: CirclePlay, jellyfin: TvMinimalPlay, plex: Play };
+import { ArrowUpRight, Check, Copy, MessageCircle, Smartphone } from 'lucide-react';
+import { AppBrandIcon } from './AppBrandIcon';
+import { appDefinitions, libraryStatsMemberLabel, normalizeLibraryScanPriority, type MemberAppsConfig } from '../memberApps';
 
 function CopyField({ name, label, value }: { name: string; label: string; value: string }) {
   const field = useRef<HTMLInputElement>(null);
@@ -33,7 +32,10 @@ export function MemberApps({ config, username, active }: {
   username: string;
   active: boolean;
 }) {
-  const enabled = appDefinitions.filter(({ id }) => config?.[id].enabled);
+  const order = normalizeLibraryScanPriority(config?.order);
+  const enabled = [...appDefinitions]
+    .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
+    .filter(({ id }) => config?.[id].enabled);
   if (!config || !enabled.length) return null;
   const loginApps = enabled.filter(({ id }) => id !== 'plex').map(({ name }) => name).join(' & ');
   return (
@@ -42,15 +44,15 @@ export function MemberApps({ config, username, active }: {
       {!active && <p className="portal-apps-notice">Activate your membership to start watching.</p>}
       <div className="portal-app-grid">
         {enabled.map(({ id, name, androidUrl, iosUrl }) => {
-          const Icon = icons[id];
           const plex = id === 'plex';
           const url = config[id].url || (plex ? 'https://app.plex.tv/desktop/' : '');
           return (
             <article className={'portal-app-card portal-app-' + id} key={id}>
               <div className="portal-app-header">
-                <div className="portal-app-name"><span className="portal-app-icon"><Icon size={19} aria-hidden="true" /></span><h3>{name}</h3></div>
+                <div className="portal-app-name"><span className="portal-app-icon"><AppBrandIcon id={id} size={19} /></span><h3>{name}</h3></div>
                 {active && url && <a className="portal-app-open" aria-label={'Launch ' + name} title={'Launch ' + name} href={url} target="_blank" rel="noreferrer"><ArrowUpRight size={16} aria-hidden="true" /></a>}
               </div>
+              {libraryStatsMemberLabel(config[id].stats) && <p className="portal-app-library">{libraryStatsMemberLabel(config[id].stats)}</p>}
               <div className="portal-app-downloads" aria-label={name + ' mobile apps'}>
                 <Smartphone size={13} aria-hidden="true" />
                 <a href={androidUrl} target="_blank" rel="noreferrer" aria-label={'Download ' + name + ' for Android'}>Android <ArrowUpRight size={12} aria-hidden="true" /></a>
@@ -61,7 +63,7 @@ export function MemberApps({ config, username, active }: {
                   <p>Use your Plex account. Request an invitation in Discord.</p>
                   <a className="portal-app-discord" href={config.discordInviteUrl} target="_blank" rel="noreferrer"><MessageCircle size={13} aria-hidden="true" />Discord<ArrowUpRight size={13} aria-hidden="true" /></a>
                 </> : <>
-                  <CopyField name={name} label="Server" value={config[id].setupUrl || config[id].url} />
+                  <CopyField name={name} label="Server" value={config[id].url} />
                   <CopyField name={name} label="Username" value={username} />
                 </>}
               </div>}

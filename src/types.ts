@@ -21,6 +21,8 @@ export interface UserAccount {
   pendingDiscount?: { id:string; percent:number; months:number };
   adjustmentId?: string;
   creditUntil?: string;
+  trialClaimedAt?: string;
+  trialEndsAt?: string;
   subscriptionStatus: 'inactive' | 'active' | 'lifetime' | 'past_due';
   subscriptionPlan?: 'monthly' | 'quarterly' | 'annual' | 'lifetime' | 'none';
   pendingCheckoutId?: string;
@@ -73,10 +75,12 @@ export interface StripeConfig {
   lifetimePrice: number;
   currency: string;
   directMode: boolean;
+  freeTrialEnabled?: boolean;
 }
 
 export interface SystemSettings {
   memberApps?: import("./memberApps").MemberAppsConfig;
+  memberAppLibrary?: import("./memberApps").MemberAppLibraryAdminConfig;
   stripeStatus?: {
     hasSecretKey: boolean;
     hasWebhookSecret: boolean;
@@ -96,13 +100,14 @@ export interface SystemSettings {
     username: string;
     completed?: boolean;
     passwordHash: string;
+    hasRecoveryPassword?: boolean;
   };
 }
 
 export interface AuditLog {
   id: string;
   timestamp: string;
-  action: 'PROMOTION' | 'DEMOTION' | 'REGISTER' | 'DISCORD_LINK' | 'PASSWORD_RESET' | 'SYNC' | 'CONFIG_UPDATE' | 'MANUAL_EDIT' | 'BULK_EDIT';
+  action: 'PROMOTION' | 'DEMOTION' | 'REGISTER' | 'DISCORD_LINK' | 'PASSWORD_RESET' | 'SYNC' | 'CONFIG_UPDATE' | 'MANUAL_EDIT' | 'BULK_EDIT' | 'TRIAL';
   username: string;
   details: string;
   success: boolean;
@@ -136,6 +141,7 @@ export interface AdminStats {
 export interface PublicConfig {
   discordInviteUrl?: string;
   memberApps?: import("./memberApps").MemberAppsConfig | null;
+  libraryStats?: { id: string; name: string; totalBytes: number; itemCount: number; estimated?: boolean }[];
   branding?: import("./branding").Branding;
   serviceUrl: string;
   monthlyPrice: number;
@@ -144,6 +150,7 @@ export interface PublicConfig {
   lifetimePrice: number;
   currency: string;
   directMode: boolean;
+  freeTrialEnabled?: boolean;
   discordEnabled: boolean;
   discordOffered?: boolean;
 }

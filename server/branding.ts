@@ -1,4 +1,4 @@
-import { defaultBranding } from '../src/branding.ts';
+import { defaultBranding, defaultColors, isHexColor } from '../src/branding.ts';
 
 export function validateBranding(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value))
@@ -9,6 +9,7 @@ export function validateBranding(value: unknown) {
   for (const [key, max] of [
     ['name', 80],
     ['bannerText', 120],
+    ['bannerAlt', 120],
     ['tagline', 200],
     ['embedTitle', 100],
     ['embedDescription', 300],
@@ -24,12 +25,27 @@ export function validateBranding(value: unknown) {
     if (key in b && !['text', 'image'].includes(String(b[key])))
       return 'Choose text or image mode.';
   if (
+    'heroMedia' in b &&
+    !['', 'png', 'jpeg', 'webp', 'mp4', 'webm'].includes(String(b.heroMedia))
+  )
+    return 'Upload a PNG, JPEG or WebP image, or an MP4 or WebM video.';
+  if (
     'icon' in b &&
-    !['aperture', 'play', 'film', 'tv', 'moon', 'sparkles', 'none'].includes(
+    !['aperture', 'play', 'film', 'tv', 'moon', 'sparkles', 'clapperboard', 'popcorn', 'rocket', 'crown', 'gem', 'zap', 'star', 'heart', 'ghost', 'cat', 'radio', 'music', 'gamepad', 'none'].includes(
       String(b.icon),
     )
   )
     return 'Choose an available brand icon.';
+  if ('colorMode' in b && !['basic', 'advanced'].includes(String(b.colorMode)))
+    return 'Choose basic or advanced colour editing.';
+  if ('colors' in b) {
+    const colors = b.colors;
+    if (!colors || typeof colors !== 'object' || Array.isArray(colors))
+      return 'Check the colour scheme.';
+    for (const [key, value] of Object.entries(colors))
+      if (!(key in defaultColors) || !isHexColor(value))
+        return 'Colours must be hex values like #8000ff.';
+  }
   for (const key of ['logo', 'bannerLogo', 'favicon']) {
     const data = b[key];
     if (data === undefined || data === '') continue;

@@ -1,10 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { renderShareHead, shareImage } from './server/sharePreview.ts';
 import {validateBranding} from './server/branding.ts';
-import { parseMemberApps, publicMemberApps } from './server/memberApps.ts';
+import { existsSync } from 'node:fs';
+import { HERO_MEDIA_FORMATS, HERO_VIDEO_MAX_BYTES, heroMediaContentType, heroMediaPath, removeHeroMedia, saveHeroMedia, type HeroMediaFormat } from './server/heroMedia.ts';
+import { parseMemberApps, parseMemberAppLibrary, publicLibraryStats, publicMemberApps } from './server/memberApps.ts';
+import { cancelLibraryStatsScan, clearStaleLibraryScanStatus, currentLibraryScanStatus, libraryScanDue, libraryServerUrl, startLibraryStatsScan, testLibraryConnection } from './server/libraryStats.ts';
 import {adjustmentRouter} from './server/adjustments.ts';
 import {discordAuth,discordAvailable,linkDiscord} from './server/discordAuth.ts';
-import { adminAccess, safeSettings } from './server/adminAccess.ts';
+import { adminAccess, safeSettings, setRecoveryPassword } from './server/adminAccess.ts';
 import 'dotenv/config';
 import { signupRouter, notifyPaidSignup } from './server/signup.ts';
 import { memberProfile } from './server/profile.ts';
@@ -12,6 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { removeMember } from './server/memberRemoval.ts';
 import { startSession, endSession, subject, revokeMemberSessions } from './server/sessions.ts';
 import { plans } from './src/plans.ts';
+import { defaultBranding } from './src/branding.ts';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -30,6 +34,25 @@ const __dirname = path.dirname(__filename);
 export async function createApp() {
   const app = express();
 
+  // A scan left 'running' by a previous process is stale: clear it so
+  // the admin UI never shows a scan that will never finish.
+  const staleScan = clearStaleLibraryScanStatus(storage.getSettings().memberAppLibrary);
+  if (staleScan) storage.updateSettings({ memberAppLibrary: staleScan });
+
+  // Start the library scan as a background task (single-flight) and
+  // return immediately; status persists for the admin UI to poll.
+  const startLibraryScan = (options: { force?: boolean; only?: 'emby' | 'jellyfin' | 'plex'; trigger: string }) =>
+    startLibraryStatsScan({
+      ...options,
+      getSettings: () => storage.getSettings(),
+      saveLibrary: (memberAppLibrary) => storage.updateSettings({ memberAppLibrary }),
+      onFinish: (status) => {
+        if (status.summary?.refreshed.length)
+          storage.addAuditLog('CONFIG_UPDATE', 'admin',
+            'Library stats refreshed for ' + status.summary.refreshed.join(', ') + '.', true);
+      },
+    });
+
 
   app.use('/api/stripe/webhook', express.raw({ type: 'application/json' }));
   app.use(express.json({ limit: '10mb' }));
@@ -41,6 +64,17 @@ export async function createApp() {
     res.set('Cache-Control', 'public, max-age=300').type('png').send(image.bytes);
   });
 
+  // Custom hero media uploaded in Branding settings (default is /dusk.mp4).
+  app.get('/api/branding/hero-media', (_req, res) => {
+    const format = storage.getSettings().branding?.heroMedia;
+    if (!format || !HERO_MEDIA_FORMATS.includes(format as HeroMediaFormat)) { res.sendStatus(404); return; }
+    const file = heroMediaPath(format as HeroMediaFormat);
+    if (!existsSync(file)) { res.sendStatus(404); return; }
+    res.set('Cache-Control', 'public, max-age=300');
+    res.type(heroMediaContentType(format as HeroMediaFormat));
+    res.sendFile(file);
+  });
+
   // --- Public Config ---
   app.get('/api/public-config', (req, res) => {
     res.set('Cache-Control', 'private, no-store');
@@ -48,7 +82,8 @@ export async function createApp() {
     res.json({
       branding: settings.branding,
       discordInviteUrl: settings.memberApps.discordInviteUrl,
-      memberApps: subject(req, 'member') ? publicMemberApps(settings.memberApps) : null,
+      memberApps: subject(req, 'member') ? publicMemberApps(settings.memberApps, settings.memberAppLibrary) : null,
+      libraryStats: publicLibraryStats(settings.memberApps, settings.memberAppLibrary),
       serviceUrl: subject(req, 'member') ? settings.lldap.serviceUrl : '',
       monthlyPrice: settings.stripe.monthlyPrice,
       quarterlyPrice: settings.stripe.quarterlyPrice,
@@ -56,6 +91,7 @@ export async function createApp() {
       lifetimePrice: settings.stripe.lifetimePrice,
       currency: settings.stripe.currency,
       directMode: settings.stripe.directMode,
+      freeTrialEnabled: settings.stripe.freeTrialEnabled !== false,
       discordEnabled: discordAvailable(),
       discordOffered: Boolean(settings.discord.enabled || (settings.discord.guildId && settings.discord.botToken)),
     });
@@ -290,6 +326,55 @@ export async function createApp() {
   });
 
   app.use('/api/admin/adjustments',adjustmentRouter);
+
+  // Set the recovery password (admin session required by the gate above).
+  // Overrides the setup default; only a scrypt hash is stored.
+  app.post('/api/admin/recovery-password', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const { password, confirmPassword } = req.body || {};
+    if (password !== confirmPassword) {
+      res.status(400).json({ error: 'Recovery passwords do not match.' });
+      return;
+    }
+    try {
+      setRecoveryPassword(password);
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'Invalid recovery password.' });
+      return;
+    }
+    storage.addAuditLog('CONFIG_UPDATE', subject(req, 'admin') || 'admin', 'Recovery password updated.', true);
+    res.json({ ok: true, settings: safeSettings() });
+  });
+
+  // Upload / clear the custom hero media: one image or video file, raw body.
+  // Images up to 5 MB, videos up to 25 MB; format is detected server-side.
+  app.post(
+    '/api/admin/branding/hero-media',
+    express.raw({
+      type: ['image/png', 'image/jpeg', 'image/webp', 'video/mp4', 'video/webm'],
+      limit: HERO_VIDEO_MAX_BYTES,
+    }),
+    (req, res) => {
+      try {
+        if (!Buffer.isBuffer(req.body) || !req.body.length)
+          throw Error('Choose a PNG, JPEG or WebP image (up to 5 MB) or an MP4 or WebM video (up to 25 MB).');
+        const heroMedia = saveHeroMedia(req.body);
+        const branding = { ...defaultBranding, ...storage.getSettings().branding, heroMedia };
+        storage.updateSettings({ branding });
+        storage.addAuditLog('CONFIG_UPDATE', 'admin', 'Custom hero media uploaded.', true);
+        res.json({ settings: safeSettings() });
+      } catch (error) {
+        res.status(400).json({ error: error instanceof Error ? error.message : 'Could not upload the hero media.' });
+      }
+    },
+  );
+  app.delete('/api/admin/branding/hero-media', (_req, res) => {
+    removeHeroMedia();
+    const branding = { ...defaultBranding, ...storage.getSettings().branding, heroMedia: '' as const };
+    storage.updateSettings({ branding });
+    storage.addAuditLog('CONFIG_UPDATE', 'admin', 'Hero media cleared; default video restored.', true);
+    res.json({ settings: safeSettings() });
+  });
   // Admin stats
   app.get('/api/admin/stats', async (_req, res) => {
     const users = storage.getUsers();
@@ -454,6 +539,10 @@ export async function createApp() {
       res.status(400).json({error:'Each plan price must be greater than zero.'});
       return;
     }
+    if (prices?.freeTrialEnabled !== undefined && typeof prices.freeTrialEnabled !== 'boolean') {
+      res.status(400).json({error:'Free trial setting must be on or off.'});
+      return;
+    }
     if (prices?.currency && !/^[A-Z]{3}$/.test(prices.currency)) {
       res.status(400).json({error:'Enter a three-letter currency code.'});
       return;
@@ -464,10 +553,15 @@ export async function createApp() {
       try { memberApps = parseMemberApps(req.body.memberApps, storage.getSettings().memberApps); }
       catch (error) { res.status(400).json({ error: error instanceof Error ? error.message : 'Invalid member app settings.' }); return; }
     }
+    let memberAppLibrary;
+    if ('memberAppLibrary' in req.body) {
+      try { memberAppLibrary = parseMemberAppLibrary(req.body.memberAppLibrary, storage.getSettings().memberAppLibrary); }
+      catch (error) { res.status(400).json({ error: error instanceof Error ? error.message : 'Invalid library settings.' }); return; }
+    }
     if(branding){const error=validateBranding(branding);if(error){res.status(400).json({error});return;}}
     for (const [section, keys] of [[lldap,['adminPassword']], [discord,['botToken','clientSecret']], [stripe,['secretKey','webhookSecret']]] as const)
       if (section) for (const key of keys) if (!section[key]) delete section[key];
-    storage.updateSettings({ memberApps, branding,lldap, discord, stripe });
+    storage.updateSettings({ memberApps, memberAppLibrary, branding,lldap, discord, stripe });
     storage.addAuditLog('CONFIG_UPDATE', 'admin', 'System configuration updated via Web Panel.', true);
     res.json({ settings: safeSettings() });
   });
@@ -525,10 +619,94 @@ export async function createApp() {
     res.json({ guildId, roles: roles.filter(role => role.id !== guildId && !role.managed) });
   });
 
-  // Sync now
+  // Refresh one app's cached library stats: a full library scan, so it
+  // runs as a background task and this returns 202 right away. A second
+  // request while one is running joins it (alreadyRunning).
+  app.post('/api/admin/member-apps/:id/library-stats/refresh', (req, res) => {
+    const id = req.params.id;
+    if (!['emby', 'jellyfin', 'plex'].includes(id)) {
+      res.status(404).json({ error: 'Unknown member app.' });
+      return;
+    }
+    const appId = id as 'emby' | 'jellyfin' | 'plex';
+    const settings = storage.getSettings();
+    const config = settings.memberAppLibrary?.[appId];
+    if (!config?.credential || !libraryServerUrl(appId, config, settings.memberApps)) {
+      res.status(400).json({
+        error: appId === 'plex'
+          ? 'Add the Plex token and internal server address first, then save.'
+          : 'Add an API key and server link first, then save.',
+        settings: safeSettings(),
+      });
+      return;
+    }
+    const scan = startLibraryScan({ force: true, only: appId, trigger: 'manual' });
+    res.status(202).json({
+      started: scan.started, alreadyRunning: scan.alreadyRunning,
+      scanStatus: scan.status, settings: safeSettings(),
+    });
+  });
+
+  // Background scan status for the admin UI to poll until done. Also
+  // clears a stale running flag left by a server restart.
+  app.get('/api/admin/member-apps/library-stats/status', (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const stale = clearStaleLibraryScanStatus(storage.getSettings().memberAppLibrary);
+    if (stale) storage.updateSettings({ memberAppLibrary: stale });
+    res.json({
+      scanStatus: currentLibraryScanStatus(storage.getSettings().memberAppLibrary),
+      settings: safeSettings(),
+    });
+  });
+
+  // Cancel the running background library scan. Last-good stats stay;
+  // the status lands as cancelled once the scan unwinds.
+  app.post('/api/admin/member-apps/library-stats/cancel', (_req, res) => {
+    const result = cancelLibraryStatsScan();
+    res.json({
+      cancelled: result.cancelled,
+      scanStatus: currentLibraryScanStatus(storage.getSettings().memberAppLibrary),
+      settings: safeSettings(),
+    });
+  });
+
+  // Test one app's library connection (lightweight ping, no scan/cache).
+  app.post('/api/admin/member-apps/:id/test-connection', async (req, res) => {
+    const id = req.params.id;
+    if (!['emby', 'jellyfin', 'plex'].includes(id)) {
+      res.status(404).json({ error: 'Unknown member app.' });
+      return;
+    }
+    const appId = id as 'emby' | 'jellyfin' | 'plex';
+    const settings = storage.getSettings();
+    const config = settings.memberAppLibrary?.[appId];
+    const serverUrl = libraryServerUrl(appId, config, settings.memberApps);
+    if (!config?.credential || !serverUrl) {
+      res.status(400).json({
+        error: appId === 'plex'
+          ? 'Add the Plex token and internal server address first, then save.'
+          : 'Add an API key and server link first, then save.',
+      });
+      return;
+    }
+    try {
+      res.json(await testLibraryConnection(appId, serverUrl, config.credential));
+    } catch (error) {
+      res.status(502).json({ error: error instanceof Error ? error.message : 'Connection test failed.' });
+    }
+  });
+
+  // Sync now: reconcile memberships, then kick off the library stats
+  // scan in the background (it is long-running) and return right away.
   app.post('/api/admin/sync-now', async (_req, res) => {
     const result = await syncEngine.reconcileAll();
-    res.json(result);
+    const scan = startLibraryScan({ force: true, trigger: 'sync-now' });
+    res.json({
+      ...result,
+      libraryStats: {
+        started: scan.started, alreadyRunning: scan.alreadyRunning, scanStatus: scan.status,
+      },
+    });
   });
 
   // Audit logs
@@ -591,6 +769,15 @@ async function startServer() {
   // Periodic hourly sync check
   setInterval(() => {
     syncEngine.reconcileAll().catch((e) => console.error('Periodic sync error:', e));
+    // Library stats rescan on the configured interval, monthly by
+    // default, as a background task when due (manual refresh forces it).
+    const settings = storage.getSettings();
+    if (libraryScanDue(settings.memberAppLibrary, settings.memberApps))
+      startLibraryStatsScan({
+        trigger: 'auto',
+        getSettings: () => storage.getSettings(),
+        saveLibrary: (memberAppLibrary) => storage.updateSettings({ memberAppLibrary }),
+      }).done.catch((e) => console.error('Library stats refresh error:', e));
   }, 1000 * 60 * 60);
 
   app.listen(PORT, process.env.HOST || '0.0.0.0', () => {

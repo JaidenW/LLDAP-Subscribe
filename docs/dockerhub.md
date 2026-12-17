@@ -53,15 +53,19 @@ Use your own domain. Set at least one `LEGACY_*_ROLE_ID` and use the same shared
 
 ## Branding
 
-In **Administration → Branding → Discord & link preview**, set the embed title and description. Shared links use your favicon and a contained site logo, plus a website button.
+**Administration → Branding** has three tabs: **Identity & logos** (click-to-edit live preview, logos, favicon, and a combined hero image/video upload), **Colours** (presets plus an editable ten-colour palette with a built-in picker), and **Sharing** (Discord/link-preview embed title and description, edited in a realistic preview). Shared links use your favicon and a contained site logo, plus a website button, and the embed accent follows your branding colour.
 
 ## Member apps
 
 In **Administration → Member apps**, enable Emby, Jellyfin, and Plex independently. Set Emby/Jellyfin server links, then configure the invite/support link under **Administration → Discord** for Plex invitations and the homepage Discord button. An optional Plex web link is also available. App cards below Membership and Account settings include Android/iOS downloads, compact Emby/Jellyfin server and username fields with individual copy buttons, and launch buttons in the top-right corner. Only enabled apps appear on member profiles; configure your media servers to accept the appropriate accounts separately.
 
+Add a per-app API key/token (plus an optional internal server address for LAN scans) to show library stats. Card order sets scan priority with fallback, background scans default to a fast sampled **Estimate** (≈ size) with **Exact** available, and the homepage and member portal show the winning source's approximate size and title count.
+
 ## Paid signup
 
 Set `RESEND_API_KEY` and `SIGNUP_EMAIL_FROM` in `.env`. Configure Stripe keys, prices, and webhooks in **Administration → Billing**, and disable **Direct Pay Mode**. Recreate containers after changing `.env`.
+
+New subscribers get a 2-day card-verified free trial on Monthly, Quarterly, or Annual (not Lifetime), advertised on Monthly only; admins can turn it off in Admin → Stripe Settings → Pricing & Subscription Tiers. A custom recovery password can be set in **Administration → Credentials**.
 
 [Full setup guide](https://github.com/JaidenW/LLDAP-Subscribe/blob/main/docs/setup.md)
 

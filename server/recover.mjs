@@ -2,8 +2,9 @@ import { randomBytes, scryptSync } from 'node:crypto';
 import { writeFileSync, renameSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { envWithLegacy } from './legacyNames.mjs';
 const dir =
-  process.env.LLDAP_SUBSCRIBE_DATA_DIR || process.env.SLOTHFLIX_DATA_DIR ||
+  envWithLegacy('LLDAP_SUBSCRIBE_DATA_DIR') ||
   fileURLToPath(new URL('../data/', import.meta.url));
 const token = randomBytes(24).toString('base64url');
 const salt = randomBytes(16).toString('hex');

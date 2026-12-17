@@ -1,4 +1,5 @@
 import { discordLinkingStatus } from './discordAuth.ts';
+import { adminMemberAppLibrary } from './memberApps.ts';
 import type { LLDAPConfig } from './types.ts';
 import { Router } from 'express';
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
@@ -7,6 +8,7 @@ import path from 'node:path';
 import { DATA_DIR, storage } from './storage.ts';
 import { lldapService } from './lldap.ts';
 import { subject, startSession, revokeScope } from './sessions.ts';
+import { envWithLegacy } from './legacyNames.mjs';
 
 const secretPath = path.join(DATA_DIR, 'setup-password');
 const recoveryPath = path.join(DATA_DIR, 'recovery-token');
@@ -27,10 +29,10 @@ function matches(password: string, encoded: string) {
 function initialize() {
   const admin = storage.getSettings().bootstrapAdmin;
   if (admin.completed || admin.passwordHash.startsWith('scrypt$')) return;
-  const fromFile = (process.env.LLDAP_SUBSCRIBE_SETUP_PASSWORD_FILE || process.env.SLOTHFLIX_SETUP_PASSWORD_FILE);
+  const fromFile = envWithLegacy('LLDAP_SUBSCRIBE_SETUP_PASSWORD_FILE');
   let password = fromFile
     ? readFileSync(fromFile, 'utf8').trimEnd()
-    : process.env.LLDAP_SUBSCRIBE_SETUP_PASSWORD || process.env.SLOTHFLIX_SETUP_PASSWORD;
+    : envWithLegacy('LLDAP_SUBSCRIBE_SETUP_PASSWORD');
   if (!password && admin.passwordHash && admin.passwordHash !== 'admin123')
     password = admin.passwordHash;
   if (!password) {
@@ -50,9 +52,10 @@ function initialize() {
 }
 initialize();
 export function safeSettings() {
-  const { memberApps, branding,lldap, discord, stripe, bootstrapAdmin } = storage.getSettings();
+  const { memberApps, memberAppLibrary, branding,lldap, discord, stripe, bootstrapAdmin } = storage.getSettings();
   return {
     memberApps,
+    memberAppLibrary: adminMemberAppLibrary(memberAppLibrary),
     branding,
     lldap: { ...lldap, adminPassword: '' },
     discord: { ...discord, botToken: '', clientSecret: '' },
@@ -66,6 +69,7 @@ export function safeSettings() {
       username: bootstrapAdmin.username,
       completed: bootstrapAdmin.completed,
       passwordHash: '',
+      hasRecoveryPassword: Boolean(bootstrapAdmin.recoveryPasswordHash),
     },
   };
 }
@@ -250,6 +254,24 @@ function setupConfig(body: any): LLDAPConfig {
     throw Error('Enter the base DN and administrator group.');
   return config;
 }
+// Set (or replace) the recovery password. It overrides the setup default:
+// the generated setup credential and any outstanding one-use recovery token
+// stop working. Only the scrypt hash is stored; plaintext is never kept.
+export function setRecoveryPassword(password: unknown) {
+  if (typeof password !== 'string' || password.length < 8 || password.length > 256)
+    throw Error('Use a recovery password between 8 and 256 characters.');
+  const { bootstrapAdmin } = storage.getSettings();
+  storage.updateSettings({
+    bootstrapAdmin: {
+      ...bootstrapAdmin,
+      passwordHash: bootstrapAdmin.completed ? '' : bootstrapAdmin.passwordHash,
+      recoveryPasswordHash: encode(password),
+      recoveryPasswordSetAt: new Date().toISOString(),
+    },
+  });
+  for (const file of [secretPath, recoveryPath])
+    if (existsSync(file)) unlinkSync(file);
+}
 const attempts = new Map<string, { since: number; count: number }>();
 export const adminAccess = Router();
 adminAccess.get('/access', (_req, res) =>
@@ -276,7 +298,9 @@ adminAccess.post('/setup/unlock', (req, res) => {
   const pwd = req.body?.password;
   let ok = false;
   if (typeof pwd === 'string' && pwd.length > 0 && pwd.length <= 1024) {
-    if (!bootstrapAdmin.completed)
+    if (bootstrapAdmin.recoveryPasswordHash?.startsWith('scrypt$'))
+      ok = matches(pwd, bootstrapAdmin.recoveryPasswordHash);
+    else if (!bootstrapAdmin.completed && bootstrapAdmin.passwordHash.startsWith('scrypt$'))
       ok = matches(pwd, bootstrapAdmin.passwordHash);
     if (!ok && existsSync(recoveryPath)) {
       const value = JSON.parse(readFileSync(recoveryPath, 'utf8'));

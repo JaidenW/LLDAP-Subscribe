@@ -33,10 +33,13 @@ export interface StripeConfig {
   lifetimePrice: number;
   currency: string;
   directMode: boolean; // Allows direct subscription without requiring external Stripe keys
+  freeTrialEnabled: boolean; // 2-day free trial on Monthly for never-subscribed people
 }
 
 export interface SystemSettings {
   memberApps: import("../src/memberApps.ts").MemberAppsConfig;
+  // Server-only library connections (credentials + cached stats).
+  memberAppLibrary?: import("./libraryStats.ts").MemberAppLibrarySettings;
   branding?: import("../src/branding.ts").Branding;
   lldap: LLDAPConfig;
   discord: DiscordConfig;
@@ -45,6 +48,9 @@ export interface SystemSettings {
     username: string;
     completed?: boolean;
     passwordHash: string;
+    // Admin-set recovery password (scrypt hash) overriding the setup default.
+    recoveryPasswordHash?: string;
+    recoveryPasswordSetAt?: string;
   };
 }
 
@@ -71,6 +77,8 @@ export interface UserAccount {
   pendingDiscount?: { id:string; percent:number; months:number };
   adjustmentId?: string;
   creditUntil?: string;
+  trialClaimedAt?: string;
+  trialEndsAt?: string;
   subscriptionStatus: 'inactive' | 'active' | 'lifetime' | 'past_due';
   subscriptionPlan?: 'monthly' | 'quarterly' | 'annual' | 'lifetime' | 'none';
   pendingCheckoutId?: string;
@@ -91,7 +99,7 @@ export interface UserAccount {
 export interface AuditLog {
   id: string;
   timestamp: string;
-  action: 'PROMOTION' | 'DEMOTION' | 'REGISTER' | 'DISCORD_LINK' | 'PASSWORD_RESET' | 'SYNC' | 'CONFIG_UPDATE' | 'MANUAL_EDIT' | 'BULK_EDIT';
+  action: 'PROMOTION' | 'DEMOTION' | 'REGISTER' | 'DISCORD_LINK' | 'PASSWORD_RESET' | 'SYNC' | 'CONFIG_UPDATE' | 'MANUAL_EDIT' | 'BULK_EDIT' | 'TRIAL';
   username: string;
   details: string;
   success: boolean;

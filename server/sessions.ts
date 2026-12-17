@@ -1,22 +1,36 @@
 import { randomBytes } from 'node:crypto';
 import type { Request, Response } from 'express';
+import {
+  cookieValue,
+  legacySessionCookie,
+  sessionCookie,
+} from './legacyNames.mjs';
 
 type Scope = 'member' | 'admin' | 'setup' | 'bootstrap' | 'oauth' | 'legacy';
 const sessions = new Map<string, { subject: string; expires: number }>();
 const ttl = 24 * 60 * 60 * 1000;
 
-function key(req: Request, scope: Scope) {
-  const prefix = 'slothflix_' + scope + '=';
-  const cookie = (req.headers.cookie || '')
-    .split(';')
-    .map((s) => s.trim())
-    .find((s) => s.startsWith(prefix));
-  return scope + ':' + (cookie?.slice(prefix.length) || '');
+// Cookies are written under the generic name only; the legacy name is still
+// read so sessions from before the rename survive, and it is cleared
+// whenever a session starts or ends. See legacyNames.mjs.
+function tokens(req: Request, scope: Scope) {
+  const header = req.headers.cookie || '';
+  return [
+    cookieValue(header, [sessionCookie(scope)]),
+    cookieValue(header, [legacySessionCookie(scope)]),
+  ].filter((token): token is string => Boolean(token));
+}
+
+function forget(req: Request, scope: Scope) {
+  for (const token of tokens(req, scope)) sessions.delete(scope + ':' + token);
 }
 
 export function subject(req: Request, scope: Scope) {
-  const entry = sessions.get(key(req, scope));
-  return entry && entry.expires > Date.now() ? entry.subject : undefined;
+  for (const token of tokens(req, scope)) {
+    const entry = sessions.get(scope + ':' + token);
+    if (entry && entry.expires > Date.now()) return entry.subject;
+  }
+  return undefined;
 }
 
 export function startSession(
@@ -25,7 +39,7 @@ export function startSession(
   scope: Scope,
   id: string,
 ) {
-  sessions.delete(key(req, scope));
+  forget(req, scope);
   for (const [token, entry] of sessions)
     if (entry.expires <= Date.now()) sessions.delete(token);
   const token = randomBytes(32).toString('hex');
@@ -36,7 +50,8 @@ export function startSession(
     subject: id,
     expires: Date.now() + duration,
   });
-  res.cookie('slothflix_' + scope, token, {
+  res.clearCookie(legacySessionCookie(scope), { path: '/api' });
+  res.cookie(sessionCookie(scope), token, {
     httpOnly: true,
     sameSite: 'lax',
     secure: req.secure || process.env.APP_URL?.startsWith('https://'),
@@ -46,8 +61,9 @@ export function startSession(
 }
 
 export function endSession(req: Request, res: Response, scope: Scope) {
-  sessions.delete(key(req, scope));
-  res.clearCookie('slothflix_' + scope, { path: '/api' });
+  forget(req, scope);
+  res.clearCookie(sessionCookie(scope), { path: '/api' });
+  res.clearCookie(legacySessionCookie(scope), { path: '/api' });
   res.sendStatus(204);
 }
 
@@ -68,6 +84,6 @@ export function revokeScope(scope: Scope) {
 
 export function consumeSession(req: Request, scope: Scope) {
   const id = subject(req, scope);
-  sessions.delete(key(req, scope));
+  forget(req, scope);
   return id;
 }

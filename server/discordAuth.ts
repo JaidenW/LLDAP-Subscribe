@@ -4,6 +4,7 @@ import { storage } from './storage.ts';
 import { startSession, subject, consumeSession } from './sessions.ts';
 import { checkOwner, legacyRank, roleConfigSafe } from './legacy.ts';
 import { syncEngine } from './syncEngine.ts';
+import { envWithLegacy } from './legacyNames.mjs';
 
 export const discordAuth = Router();
 function oauthCredentials() {
@@ -62,7 +63,7 @@ discordAuth.get('/register', (req, res) => {
   try {
     const token = String(req.query.ticket || '');
     const [id, expiry, mac] = token.split('.');
-    const secret = process.env.LLDAP_SUBSCRIBE_BOT_SECRET || process.env.SLOTHFLIX_BOT_SECRET;
+    const secret = envWithLegacy('LLDAP_SUBSCRIBE_BOT_SECRET');
     if (
       !secret ||
       !/^\d{16,20}$/.test(id) ||

@@ -1,20 +1,22 @@
-import { defaultBranding } from '../src/branding.ts';
+import { defaultBranding, normalizeColors } from '../src/branding.ts';
 import { normalizeMemberApps } from '../src/memberApps.ts';
 import type { PendingSignup } from './types.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { SystemSettings, UserAccount, AuditLog } from './types.ts';
+import { envWithLegacy } from './legacyNames.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-export const DATA_DIR = path.resolve(process.env.LLDAP_SUBSCRIBE_DATA_DIR || process.env.SLOTHFLIX_DATA_DIR || path.resolve(__dirname, '../data'));
+export const DATA_DIR = path.resolve(envWithLegacy('LLDAP_SUBSCRIBE_DATA_DIR') || path.resolve(__dirname, '../data'));
 const DB_FILE = path.resolve(DATA_DIR, 'lldap-discord-db.json');
 
 const DEFAULT_SETTINGS: SystemSettings = {
   branding: defaultBranding,
   memberApps: normalizeMemberApps(),
+  memberAppLibrary: {},
   lldap: {
     serverUrl: process.env.LDAP_SERVER_URL || 'http://localhost:17170',
     adminUser: process.env.LDAP_BIND_DN || 'admin',
@@ -45,6 +47,7 @@ const DEFAULT_SETTINGS: SystemSettings = {
     lifetimePrice: 50.00,
     currency: 'USD',
     directMode: false,
+    freeTrialEnabled: true,
   },
   bootstrapAdmin: {
     username: 'admin',
@@ -88,8 +91,9 @@ class StorageManager {
           settings: {
             ...DEFAULT_SETTINGS,
             ...parsed.settings,
-            branding: {...defaultBranding,...parsed.settings?.branding},
+            branding: {...defaultBranding,...parsed.settings?.branding,colorMode: parsed.settings?.branding?.colorMode === 'advanced' ? 'advanced' : 'basic',colors: normalizeColors(parsed.settings?.branding?.colors)}, 
             memberApps: normalizeMemberApps(parsed.settings?.memberApps),
+            memberAppLibrary: parsed.settings?.memberAppLibrary || {},
             lldap: {
               ...DEFAULT_SETTINGS.lldap,
               ...(parsed.settings?.lldap || {}),
@@ -155,7 +159,7 @@ class StorageManager {
       ...this.db.settings,
       ...partial,
       memberApps: partial.memberApps ? normalizeMemberApps(partial.memberApps) : this.db.settings.memberApps,
-      branding: {...defaultBranding,...this.db.settings.branding,...partial.branding},
+      branding: {...defaultBranding,...this.db.settings.branding,...partial.branding,colorMode: (partial.branding?.colorMode ?? this.db.settings.branding?.colorMode) === 'advanced' ? 'advanced' : 'basic',colors: normalizeColors({...this.db.settings.branding?.colors,...partial.branding?.colors})}, 
       lldap: { ...this.db.settings.lldap, ...(partial.lldap || {}) },
       discord: { ...this.db.settings.discord, ...(partial.discord || {}) },
       stripe: { ...this.db.settings.stripe, ...(partial.stripe || {}) },
