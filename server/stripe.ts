@@ -4,7 +4,7 @@ import type { UserAccount } from './types.ts';
 import { plans, planPrice, type Plan } from '../src/plans.ts';
 import { storage } from './storage.ts';
 import { syncEngine } from './syncEngine.ts';
-import { checkoutTrial, TRIAL_DAYS } from './trial.ts';
+import { checkoutTrial, trialCheckoutFields, trialSettings } from './trial.ts';
 import {
   LEGACY_PORTAL_TARGET_METADATA,
   LEGACY_PRICE_LOOKUP_PREFIX,
@@ -103,9 +103,11 @@ class StripeService {
     const { stripe } = storage.getSettings();
     const stripeClient = this.getStripeClient();
 
-    // Never-subscribed accounts get the 2-day Stripe trial on any tier:
-    // card collected and verified at checkout, first charge after the trial.
-    const trial = checkoutTrial(user, stripe.freeTrialEnabled !== false);
+    // Never-subscribed accounts get the configured Stripe trial on any
+    // tier (length and card-upfront from admin settings).
+    const trialConfig = trialSettings(stripe);
+    const trial = checkoutTrial(user, trialConfig.enabled);
+    const trialFields = trialCheckoutFields(trial, trialConfig);
     const offer = Boolean(user.migrationEnd || user.creditUntil);
     if (user.upgradeOrder)
       throw Error('Manage this subscription at Upgrade.Chat.');
@@ -165,7 +167,11 @@ class StripeService {
       currency,
       user.pendingDiscount?.id,
       through,
-      trial ? 'trial' + TRIAL_DAYS : '',
+      trial
+        ? 'trial' +
+          trialConfig.days +
+          (trialConfig.cardRequiredUpfront ? '-card' : '-nocard')
+        : '',
     ].join('/');
     const previousId = user.pendingCheckoutId;
     if (previousId) {
@@ -179,7 +185,10 @@ class StripeService {
         if (
           previous.metadata?.plan === plan &&
           (previous.metadata?.terms === terms ||
-            (!offer &&
+            // Legacy sessions without terms only; a terms mismatch
+            // (e.g. trial settings changed) must not reuse the session.
+            (!previous.metadata?.terms &&
+              !offer &&
               !user.pendingDiscount &&
               previous.amount_total === amountInCents)) &&
           previous.currency === currency &&
@@ -192,12 +201,12 @@ class StripeService {
     }
     const session = await stripeClient.checkout.sessions.create({
       mode: 'subscription',
-      // Always collect (and let Stripe verify) a card, including during
-      // the free trial, so the first charge can land when the trial ends.
-      payment_method_collection: 'always',
+      // Card upfront (verified) unless the trial is configured card-free,
+      // in which case Stripe cancels at trial end without a card.
+      payment_method_collection: trialFields.payment_method_collection,
       subscription_data: {
         metadata: { userId: user.id, plan },
-        ...(trial ? { trial_period_days: TRIAL_DAYS } : {}),
+        ...trialFields.subscription_data,
         ...(trialEnd ? { trial_end: trialEnd } : {}),
       },
       ...(user.pendingDiscount

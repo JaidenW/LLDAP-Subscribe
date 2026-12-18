@@ -5,10 +5,11 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import Stripe from 'stripe';
 
-// Every recurring tier carries a 2-day Stripe trial for never-subscribed
-// people only (advertised only on the Monthly card): card collected up
-// front, access immediately, first charge after 2 days.
-test('2-day trial on any tier: eligibility, checkout params, no double-dip', async (t) => {
+// Every recurring tier carries a Stripe trial for never-subscribed
+// people only (advertised only on the Monthly card): length and
+// card-upfront are admin settings (default 2 days, card collected up
+// front), access immediately, first charge when the trial ends.
+test('configurable trial on any tier: eligibility, checkout params, no double-dip', async (t) => {
   const base = mkdtempSync(resolve('.trial-test-'));
   t.after(() => rmSync(base, { recursive: true, force: true }));
   cpSync('server', join(base, 'server'), { recursive: true });
@@ -65,8 +66,10 @@ test('2-day trial on any tier: eligibility, checkout params, no double-dip', asy
   addMember('newquarter');
   addMember('newannual');
   addMember('toggleoff');
-  // The free trial defaults on.
+  // The free trial defaults on: 2 days, card required upfront.
   assert.equal(storage.getSettings().stripe.freeTrialEnabled, true);
+  assert.equal(storage.getSettings().stripe.freeTrialDays, 2);
+  assert.equal(storage.getSettings().stripe.freeTrialCardRequiredUpfront, true);
   addMember('returning', {
     subscribedAt: '2025-01-01T00:00:00.000Z',
     lastPaymentAt: '2025-01-01T00:00:00.000Z',
@@ -154,6 +157,10 @@ test('2-day trial on any tier: eligibility, checkout params, no double-dip', asy
   const picker = readFileSync('src/components/PlanPicker.tsx', 'utf8');
   assert.equal(picker.match(/plan-trial-note/g).length, 1);
   assert.match(picker, /plan\.id === 'monthly' &&[\s\S]*?plan-trial-note/);
+  // Copy follows the configured length/card setting, never hardcoded.
+  assert.match(picker, /config\.freeTrialDays/);
+  assert.match(picker, /config\.freeTrialCardRequiredUpfront/);
+  assert.doesNotMatch(picker, /2-day free trial/);
 
   const app = await createApp();
   const server = await new Promise((resolvePromise) => {
@@ -203,8 +210,10 @@ test('2-day trial on any tier: eligibility, checkout params, no double-dip', asy
   assert.equal(monthly.status, 200);
   const trialSession = sessions.at(-1);
   assert.equal(trialSession.subscription_data.trial_period_days, 2);
+  assert.equal(trialSession.subscription_data.trial_settings, undefined);
   assert.equal(trialSession.payment_method_collection, 'always');
   assert.equal(trialSession.metadata.trial, '1');
+  assert.equal(trialSession.metadata.trialTerms, '2-card');
 
   // Public Quarterly and Annual signups trial silently too.
   for (const [email, plan] of [
@@ -306,6 +315,65 @@ test('2-day trial on any tier: eligibility, checkout params, no double-dip', asy
   // Public config advertises the trial while it is on.
   const configOn = await (await realFetch(url + '/api/public-config')).json();
   assert.equal(configOn.freeTrialEnabled, true);
+  assert.equal(configOn.freeTrialDays, 2);
+  assert.equal(configOn.freeTrialCardRequiredUpfront, true);
+
+  // Admin reconfigures the trial: 7 days, card only required to renew.
+  // Out-of-range/garbage lengths normalize instead of reaching Stripe.
+  storage.updateSettings({
+    stripe: { ...storage.getSettings().stripe, freeTrialDays: 999 },
+  });
+  assert.equal(storage.getSettings().stripe.freeTrialDays, 90);
+  storage.updateSettings({
+    stripe: { ...storage.getSettings().stripe, freeTrialDays: 'junk' },
+  });
+  assert.equal(storage.getSettings().stripe.freeTrialDays, 2);
+  storage.updateSettings({
+    stripe: {
+      ...storage.getSettings().stripe,
+      freeTrialDays: 7,
+      freeTrialCardRequiredUpfront: false,
+    },
+  });
+  const configNoCard = await (await realFetch(url + '/api/public-config')).json();
+  assert.equal(configNoCard.freeTrialDays, 7);
+  assert.equal(configNoCard.freeTrialCardRequiredUpfront, false);
+
+  // Public signup: 7-day trial, no card upfront, cancels at trial end
+  // if no payment method was added.
+  assert.equal(
+    (await post('signup/checkout', { email: 'nocard@example.test', plan: 'monthly' })).status,
+    200,
+  );
+  assert.equal(sessions.at(-1).subscription_data.trial_period_days, 7);
+  assert.equal(sessions.at(-1).payment_method_collection, 'if_required');
+  assert.deepEqual(sessions.at(-1).subscription_data.trial_settings, {
+    end_behavior: { missing_payment_method: 'cancel' },
+  });
+  assert.equal(sessions.at(-1).metadata.trialTerms, '7-nocard');
+
+  // Existing never-subscribed account gets the same configured trial.
+  addMember('nocard');
+  const nocardCookie = await login('nocard');
+  assert.equal(
+    (await post('user/subscribe', { userId: 'usr-nocard', plan: 'annual' }, nocardCookie)).status,
+    200,
+  );
+  assert.equal(sessions.at(-1).subscription_data.trial_period_days, 7);
+  assert.equal(sessions.at(-1).payment_method_collection, 'if_required');
+  assert.deepEqual(sessions.at(-1).subscription_data.trial_settings, {
+    end_behavior: { missing_payment_method: 'cancel' },
+  });
+
+  // Eligibility is unchanged in no-card mode: returning accounts are
+  // still charged normally with a card collected.
+  const returningCookie = await login('returning');
+  assert.equal(
+    (await post('user/subscribe', { userId: 'usr-returning', plan: 'monthly' }, returningCookie)).status,
+    200,
+  );
+  assert.equal(sessions.at(-1).subscription_data.trial_period_days, undefined);
+  assert.equal(sessions.at(-1).payment_method_collection, 'always');
 
   // Admin turns the trial off: note hidden via public config, and both
   // public signup and existing-account checkout charge normally, any tier.

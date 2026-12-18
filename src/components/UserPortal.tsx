@@ -420,7 +420,9 @@ export function UserPortal({
                 Your free trial runs through{' '}
                 {new Date(user.trialEndsAt!).toLocaleString()}.
                 {user.stripeSubscriptionId
-                  ? ' Your card will be charged when the trial ends unless you cancel before then.'
+                  ? config?.freeTrialCardRequiredUpfront === false
+                    ? ' Add a card before the trial ends to keep access; without one it cancels and nothing is charged.'
+                    : ' Your card will be charged when the trial ends unless you cancel before then.'
                   : ' Subscribe after it ends to keep access.'}
               </p>
               {user.stripeSubscriptionId && (

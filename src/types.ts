@@ -76,6 +76,8 @@ export interface StripeConfig {
   currency: string;
   directMode: boolean;
   freeTrialEnabled?: boolean;
+  freeTrialDays?: number;
+  freeTrialCardRequiredUpfront?: boolean;
 }
 
 export interface SystemSettings {
@@ -151,6 +153,8 @@ export interface PublicConfig {
   currency: string;
   directMode: boolean;
   freeTrialEnabled?: boolean;
+  freeTrialDays?: number;
+  freeTrialCardRequiredUpfront?: boolean;
   discordEnabled: boolean;
   discordOffered?: boolean;
 }

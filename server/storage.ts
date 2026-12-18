@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { SystemSettings, UserAccount, AuditLog } from './types.ts';
 import { envWithLegacy } from './legacyNames.mjs';
+import { normalizeTrialDays } from './trial.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -48,6 +49,8 @@ const DEFAULT_SETTINGS: SystemSettings = {
     currency: 'USD',
     directMode: false,
     freeTrialEnabled: true,
+    freeTrialDays: 2,
+    freeTrialCardRequiredUpfront: true,
   },
   bootstrapAdmin: {
     username: 'admin',
@@ -105,6 +108,14 @@ class StorageManager {
             stripe: {
               ...DEFAULT_SETTINGS.stripe,
               ...(parsed.settings?.stripe || {}),
+              // Settings saved before these fields existed (or holding
+              // garbage) fall back to the trial defaults.
+              freeTrialDays: normalizeTrialDays(
+                parsed.settings?.stripe?.freeTrialDays,
+              ),
+              freeTrialCardRequiredUpfront:
+                parsed.settings?.stripe?.freeTrialCardRequiredUpfront !==
+                false,
             },
             bootstrapAdmin: {
               ...DEFAULT_SETTINGS.bootstrapAdmin,
@@ -162,7 +173,17 @@ class StorageManager {
       branding: {...defaultBranding,...this.db.settings.branding,...partial.branding,colorMode: (partial.branding?.colorMode ?? this.db.settings.branding?.colorMode) === 'advanced' ? 'advanced' : 'basic',colors: normalizeColors({...this.db.settings.branding?.colors,...partial.branding?.colors})}, 
       lldap: { ...this.db.settings.lldap, ...(partial.lldap || {}) },
       discord: { ...this.db.settings.discord, ...(partial.discord || {}) },
-      stripe: { ...this.db.settings.stripe, ...(partial.stripe || {}) },
+      stripe: {
+        ...this.db.settings.stripe,
+        ...(partial.stripe || {}),
+        freeTrialDays: normalizeTrialDays(
+          partial.stripe?.freeTrialDays ??
+            this.db.settings.stripe.freeTrialDays,
+        ),
+        freeTrialCardRequiredUpfront:
+          (partial.stripe?.freeTrialCardRequiredUpfront ??
+            this.db.settings.stripe.freeTrialCardRequiredUpfront) !== false,
+      },
       bootstrapAdmin: {
         ...this.db.settings.bootstrapAdmin,
         ...(partial.bootstrapAdmin || {}),

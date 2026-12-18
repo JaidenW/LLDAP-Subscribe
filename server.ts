@@ -24,6 +24,7 @@ import { lldapService } from './server/lldap.ts';
 import { discordService } from './server/discord.ts';
 import { syncEngine } from './server/syncEngine.ts';
 import { stripeService } from './server/stripe.ts';
+import { MAX_TRIAL_DAYS, MIN_TRIAL_DAYS, trialSettings } from './server/trial.ts';
 import type { UserAccount } from './server/types.ts';
 
 
@@ -91,7 +92,10 @@ export async function createApp() {
       lifetimePrice: settings.stripe.lifetimePrice,
       currency: settings.stripe.currency,
       directMode: settings.stripe.directMode,
-      freeTrialEnabled: settings.stripe.freeTrialEnabled !== false,
+      freeTrialEnabled: trialSettings(settings.stripe).enabled,
+      freeTrialDays: trialSettings(settings.stripe).days,
+      freeTrialCardRequiredUpfront:
+        trialSettings(settings.stripe).cardRequiredUpfront,
       discordEnabled: discordAvailable(),
       discordOffered: Boolean(settings.discord.enabled || (settings.discord.guildId && settings.discord.botToken)),
     });
@@ -541,6 +545,14 @@ export async function createApp() {
     }
     if (prices?.freeTrialEnabled !== undefined && typeof prices.freeTrialEnabled !== 'boolean') {
       res.status(400).json({error:'Free trial setting must be on or off.'});
+      return;
+    }
+    if (prices?.freeTrialDays !== undefined && (!Number.isInteger(prices.freeTrialDays) || prices.freeTrialDays < MIN_TRIAL_DAYS || prices.freeTrialDays > MAX_TRIAL_DAYS)) {
+      res.status(400).json({error:`Free trial length must be a whole number of days between ${MIN_TRIAL_DAYS} and ${MAX_TRIAL_DAYS}.`});
+      return;
+    }
+    if (prices?.freeTrialCardRequiredUpfront !== undefined && typeof prices.freeTrialCardRequiredUpfront !== 'boolean') {
+      res.status(400).json({error:'Free trial card setting must be on or off.'});
       return;
     }
     if (prices?.currency && !/^[A-Z]{3}$/.test(prices.currency)) {

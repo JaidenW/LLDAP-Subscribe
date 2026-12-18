@@ -76,8 +76,11 @@ export function PlanPicker({
             config &&
             config.freeTrialEnabled !== false && (
             <span className="plan-trial-note">
-              2-day free trial for new subscribers — cancel before it
-              ends, no charge.
+              {config.freeTrialDays ?? 2}-day free trial for new
+              subscribers —{' '}
+              {config.freeTrialCardRequiredUpfront === false
+                ? 'no card upfront; add one before it ends to continue.'
+                : 'card required upfront, cancel before it ends, no charge.'}
             </span>
           )}
         </label>

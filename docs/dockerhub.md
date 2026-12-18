@@ -65,7 +65,7 @@ Add a per-app API key/token (plus an optional internal server address for LAN sc
 
 Set `RESEND_API_KEY` and `SIGNUP_EMAIL_FROM` in `.env`. Configure Stripe keys, prices, and webhooks in **Administration → Billing**, and disable **Direct Pay Mode**. Recreate containers after changing `.env`.
 
-New subscribers get a 2-day card-verified free trial on Monthly, Quarterly, or Annual (not Lifetime), advertised on Monthly only; admins can turn it off in Admin → Stripe Settings → Pricing & Subscription Tiers. A custom recovery password can be set in **Administration → Credentials**.
+New subscribers get a free trial on Monthly, Quarterly, or Annual (not Lifetime), advertised on Monthly only. In Admin → Stripe Settings → Pricing & Subscription Tiers, admins can turn the trial off (on by default), set its length to 1–90 days (2 by default), and choose whether a card is required upfront (the default) or only to renew — with no card upfront, the subscription cancels at trial end unless a card is added. A custom recovery password can be set in **Administration → Credentials**.
 
 [Full setup guide](https://github.com/JaidenW/LLDAP-Subscribe/blob/main/docs/setup.md)
 

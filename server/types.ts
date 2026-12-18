@@ -33,7 +33,9 @@ export interface StripeConfig {
   lifetimePrice: number;
   currency: string;
   directMode: boolean; // Allows direct subscription without requiring external Stripe keys
-  freeTrialEnabled: boolean; // 2-day free trial on Monthly for never-subscribed people
+  freeTrialEnabled: boolean; // Free trial for never-subscribed people (advertised on Monthly)
+  freeTrialDays: number; // Trial length in days, 1-90 (default 2)
+  freeTrialCardRequiredUpfront: boolean; // false: card only required to renew
 }
 
 export interface SystemSettings {

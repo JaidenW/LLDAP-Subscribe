@@ -760,7 +760,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats, br
                 <button type="button" onClick={() => setAdminTab('stripe')} className="overview-configure">
                   <span>Configure</span><ExternalLink className="w-3 h-3" />
                 </button>
-                <span className={`overview-chip ${settings?.stripe.freeTrialEnabled !== false ? 'is-on' : ''}`}>{settings?.stripe.freeTrialEnabled !== false ? '2-day trial on' : 'Free trial off'}</span>
+                <span className={`overview-chip ${settings?.stripe.freeTrialEnabled !== false ? 'is-on' : ''}`}>{settings?.stripe.freeTrialEnabled !== false ? `${settings?.stripe.freeTrialDays ?? 2}-day trial on` : 'Free trial off'}</span>
               </div>
             </div>
 
@@ -1174,15 +1174,63 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onRefreshData, stats, br
                       }
                       className="w-4 h-4 text-emerald-600 rounded bg-neutral-900 border-neutral-700 mt-0.5"
                     />
-                    <label htmlFor="freeTrialSetting" className="text-xs text-neutral-300">
-                      <strong>Enable 2-day free trial</strong>
-                      <p className="text-[11px] text-neutral-500 mt-0.5">
-                        New subscribers get 2 days free on any billing cycle: a card is
-                        collected and verified at checkout, and the first charge lands when
-                        the trial ends. It is only advertised on the Monthly card. When off,
-                        the trial note is hidden and everyone is charged normally.
-                      </p>
-                    </label>
+                    <div className="flex-1">
+                      <label htmlFor="freeTrialSetting" className="text-xs text-neutral-300">
+                        <strong>Enable free trial</strong>
+                        <p className="text-[11px] text-neutral-500 mt-0.5">
+                          New subscribers get {settings.stripe.freeTrialDays ?? 2} days free
+                          on any billing cycle. It is only advertised on the Monthly card.
+                          When off, the trial note is hidden and everyone is charged normally.
+                        </p>
+                      </label>
+                      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-2.5">
+                        <label htmlFor="freeTrialDays" className="flex items-center gap-2 text-xs text-neutral-300">
+                          Trial length
+                          <input
+                            type="number"
+                            id="freeTrialDays"
+                            min={1}
+                            max={90}
+                            step={1}
+                            disabled={settings.stripe.freeTrialEnabled === false}
+                            value={settings.stripe.freeTrialDays ?? 2}
+                            onChange={(e) =>
+                              setSettings({
+                                ...settings,
+                                stripe: {
+                                  ...settings.stripe,
+                                  freeTrialDays: Number(e.target.value),
+                                },
+                              })
+                            }
+                            className="w-20 px-2 py-1 rounded bg-neutral-900 border border-neutral-700 text-xs text-neutral-200 disabled:opacity-40"
+                          />
+                          days
+                        </label>
+                        <label htmlFor="freeTrialCardUpfront" className="flex items-center gap-2 text-xs text-neutral-300">
+                          <input
+                            type="checkbox"
+                            id="freeTrialCardUpfront"
+                            disabled={settings.stripe.freeTrialEnabled === false}
+                            checked={settings.stripe.freeTrialCardRequiredUpfront !== false}
+                            onChange={(e) =>
+                              setSettings({
+                                ...settings,
+                                stripe: {
+                                  ...settings.stripe,
+                                  freeTrialCardRequiredUpfront: e.target.checked,
+                                },
+                              })
+                            }
+                            className="w-4 h-4 text-emerald-600 rounded bg-neutral-900 border-neutral-700 disabled:opacity-40"
+                          />
+                          Card required upfront
+                          <span className="text-[11px] text-neutral-500">
+                            Off: card only required to renew
+                          </span>
+                        </label>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>

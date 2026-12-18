@@ -11,7 +11,7 @@ import type { Request, Response } from 'express';
 import { plans, planPrice } from '../src/plans.ts';
 import { storage } from './storage.ts';
 import { stripeService } from './stripe.ts';
-import { TRIAL_DAYS } from './trial.ts';
+import { trialCheckoutFields, trialSettings } from './trial.ts';
 import { lldapService } from './lldap.ts';
 import { startSession, subject } from './sessions.ts';
 import type { PendingSignup, UserAccount } from './types.ts';
@@ -112,8 +112,8 @@ async function paid(s: PendingSignup) {
   });
   const sub = checkout.subscription;
   const invoice = typeof sub === 'object' && sub?.latest_invoice;
-  // A Monthly trial completes as 'trialing' with nothing charged yet: the
-  // card is verified, access starts now, first charge at trial end.
+  // A trial checkout completes as 'trialing' with nothing charged yet:
+  // access starts now, first charge at trial end (card upfront or not).
   const trialing = typeof sub === 'object' && sub?.status === 'trialing';
   const end =
     typeof sub === 'object' &&
@@ -342,10 +342,16 @@ signupRouter.post(
       if (!Number.isSafeInteger(amount) || amount <= 0)
         throw new SignupError(503, unavailable);
       // Any recurring tier trials for a never-subscribed email; it is
-      // only advertised on the Monthly card.
+      // only advertised on the Monthly card. Length and card-upfront
+      // come from admin settings.
+      const trialConfig = trialSettings(settings);
       const trial =
-        settings.freeTrialEnabled !== false &&
-        !(await subscribedBefore(email));
+        trialConfig.enabled && !(await subscribedBefore(email));
+      const trialFields = trialCheckoutFields(trial, trialConfig);
+      const trialTerms = trial
+        ? trialConfig.days +
+          (trialConfig.cardRequiredUpfront ? '-card' : '-nocard')
+        : '';
       // A process can stop after Stripe accepted a checkout but before its ID reached disk.
       if (s && !s.checkoutId && Date.now() - s.created >= 60000) {
         let recovered: string | undefined;
@@ -386,6 +392,7 @@ signupRouter.post(
             s.amount === amount &&
             s.currency === settings.currency.toLowerCase() &&
             (previous.metadata?.trial === '1') === trial &&
+            (previous.metadata?.trialTerms || '') === trialTerms &&
             previous.url
           ) {
             res.json({ url: previous.url });
@@ -419,7 +426,7 @@ signupRouter.post(
       const metadata = {
         signupId: s.id,
         plan: s.plan,
-        ...(trial ? { trial: '1' } : {}),
+        ...(trial ? { trial: '1', trialTerms } : {}),
       };
       const customer = await stripe.customers.create(
         { email: s.email, metadata: { signupId: s.id } },
@@ -429,15 +436,16 @@ signupRouter.post(
         {
           mode: 'subscription',
           allowed_payment_method_types: ['card'],
-          // Card is collected and verified up front, including during the
-          // free trial; the first charge lands when the trial ends.
-          payment_method_collection: 'always',
+          // Card upfront (verified) unless the trial is configured
+          // card-free, in which case Stripe cancels at trial end
+          // without a card.
+          payment_method_collection: trialFields.payment_method_collection,
           customer: customer.id,
           client_reference_id: s.id,
           metadata,
           subscription_data: {
             metadata,
-            ...(trial ? { trial_period_days: TRIAL_DAYS } : {}),
+            ...trialFields.subscription_data,
           },
           line_items: [
             {
@@ -459,7 +467,9 @@ signupRouter.post(
           success_url: appUrl + '/#setup=' + capability(s, 'return'),
           cancel_url: appUrl + '/',
         },
-        { idempotencyKey: 'signup-' + s.id },
+        // Trial terms in the key: a settings change must not replay a
+        // session created under different trial parameters.
+        { idempotencyKey: 'signup-' + s.id + '-' + (trialTerms || 'paid') },
       );
       storage.saveSignup({ ...s, checkoutId: checkout.id });
       if (
